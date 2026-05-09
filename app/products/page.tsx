@@ -1,6 +1,8 @@
 import { ProductsBrowser } from "@/components/products-browser";
 import { getProducts } from "@/lib/chilli-data";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProductsPage() {
   const products = await getProducts();
   const availableCount = products.filter((product) => product.available).length;

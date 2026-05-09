@@ -1,6 +1,8 @@
 import { getProducts } from "@/lib/chilli-data";
 import { getCheckoutPlan } from "@/lib/checkout";
 import { getDeliveryRules } from "@/lib/chilli-data";
+
+export const dynamic = "force-dynamic";
 import { CartCheckoutFlow } from "@/components/cart-checkout-flow";
 
 export default async function CartPage({
