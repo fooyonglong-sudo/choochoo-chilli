@@ -1,0 +1,338 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import type { Product } from "@/lib/catalog";
+import type { DeliveryRule } from "@/lib/delivery";
+import { formatMoney } from "@/lib/delivery";
+
+type SelectedItem = {
+  slug: string;
+  quantity: number;
+};
+
+type CartCheckoutFlowProps = {
+  products: Product[];
+  deliveryRules: DeliveryRule[];
+  initialItems?: SelectedItem[];
+};
+
+export function CartCheckoutFlow({ products, deliveryRules, initialItems }: CartCheckoutFlowProps) {
+  const [step, setStep] = useState<1 | 2>(1);
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
+  const [notes, setNotes] = useState("");
+  const [items, setItems] = useState<SelectedItem[]>(
+    () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
+  );
+
+  const deliveryRule = useMemo(
+    () => deliveryRules.find((rule) => rule.method === deliveryMethod) ?? deliveryRules[0],
+    [deliveryMethod, deliveryRules],
+  );
+
+  const selectedProducts = useMemo(
+    () =>
+      items
+        .map((item) => {
+          const product = products.find((entry) => entry.slug === item.slug);
+          return product ? { ...product, quantity: item.quantity } : null;
+        })
+        .filter((entry): entry is Product & { quantity: number } => Boolean(entry)),
+    [items, products],
+  );
+
+  const availableSelections = selectedProducts.filter((product) => product.available);
+  const unavailableSelections = selectedProducts.filter((product) => !product.available);
+  const subtotal = availableSelections.reduce((total, product) => total + product.price * product.quantity, 0);
+  const deliveryFee = Number(deliveryRule?.fee ?? 0);
+  const total = subtotal + deliveryFee;
+  const meetsMinimum = subtotal >= Number(deliveryRule?.minOrder ?? 0);
+  const submissionItems = availableSelections.map((item) => ({ productSlug: item.slug, quantity: item.quantity }));
+  const submitDisabled = !submissionItems.length || !customerName || !customerEmail || !customerPhone || !meetsMinimum;
+
+  function updateQuantity(slug: string, quantity: number) {
+    setItems((current) => current.map((item) => (item.slug === slug ? { ...item, quantity } : item)).filter((item) => item.quantity > 0));
+  }
+
+  function addProduct(slug: string) {
+    const product = products.find((entry) => entry.slug === slug);
+    if (!product || !product.available) {
+      return;
+    }
+
+    setItems((current) => {
+      const existing = current.find((item) => item.slug === slug);
+      if (existing) {
+        return current.map((item) => (item.slug === slug ? { ...item, quantity: item.quantity + 1 } : item));
+      }
+
+      return [...current, { slug, quantity: 1 }];
+    });
+  }
+
+  function removeProduct(slug: string) {
+    setItems((current) => current.filter((item) => item.slug !== slug));
+  }
+
+  return (
+    <form action="/api/orders" method="post" className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+      <input type="hidden" name="items" value={JSON.stringify(submissionItems)} />
+      <input type="hidden" name="customer_name" value={customerName} />
+      <input type="hidden" name="customer_email" value={customerEmail} />
+      <input type="hidden" name="customer_phone" value={customerPhone} />
+      <input type="hidden" name="delivery_method" value={deliveryMethod} />
+      <input type="hidden" name="delivery_rule_slug" value={deliveryRule?.slug ?? ""} />
+      <input type="hidden" name="notes" value={notes} />
+
+      <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1</p>
+            <h2 className="mt-2 font-display text-3xl text-primary">Build the basket</h2>
+          </div>
+          <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            {items.length} item{items.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="mt-6 grid gap-4">
+          {products.map((product) => {
+            const selected = items.find((item) => item.slug === product.slug);
+            const soldOut = !product.available;
+            return (
+              <article key={product.slug} className="rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] p-4 transition hover:border-[rgba(144,111,107,0.3)]">
+                <div className="overflow-hidden rounded-[1.25rem] bg-[#fff8f4]">
+                  {product.image ? (
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-44 w-full object-contain p-3"
+                    />
+                  ) : (
+                    <div className={`flex h-44 items-end bg-gradient-to-br ${product.palette} p-4`}>
+                      <p className="text-sm font-semibold uppercase tracking-[0.28em] text-white/80">{product.badge}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
+                    <h3 className="mt-2 text-2xl font-black tracking-tight text-primary">{product.name}</h3>
+                    <p className="mt-2 text-sm leading-6 text-surface-muted">{product.description}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-secondary">{product.badge}</p>
+                    <p className="mt-2 text-2xl font-black text-primary">{formatMoney(product.price)}</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => addProduct(product.slug)}
+                    disabled={soldOut}
+                    className="min-h-14 rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {soldOut ? "Unavailable" : "Add to basket"}
+                  </button>
+                  {selected ? (
+                    <>
+                      <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(144,111,107,0.18)] bg-[#fbf4f1] px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(product.slug, Math.max(1, selected.quantity - 1))}
+                          disabled={soldOut}
+                          className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          -
+                        </button>
+                        <span className="min-w-8 text-center text-base font-semibold text-primary">{selected.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(product.slug, selected.quantity + 1)}
+                          disabled={soldOut}
+                          className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => removeProduct(product.slug)} className="text-sm font-semibold text-surface-muted">
+                        Remove
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="grid gap-6">
+        <div className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 2</p>
+          <h2 className="mt-2 font-display text-3xl text-primary">{step === 1 ? "Review before sending" : "Submit order"}</h2>
+          <p className="mt-3 text-sm leading-7 text-surface-muted">
+            Pick the basket first, then confirm the details. The checkout stays short and easy to read.
+          </p>
+          <div className="mt-6 grid gap-4">
+            <input
+              name="customer_name_input"
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              placeholder="Your name"
+              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+            />
+            <input
+              name="customer_email_input"
+              value={customerEmail}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              placeholder="Email address"
+              type="email"
+              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+            />
+            <input
+              name="customer_phone_input"
+              value={customerPhone}
+              onChange={(event) => setCustomerPhone(event.target.value)}
+              placeholder="Handphone number (e.g. 91234567)"
+              type="tel"
+              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+            />
+            <select
+              name="delivery_method_input"
+              value={deliveryMethod}
+              onChange={(event) => setDeliveryMethod(event.target.value as DeliveryRule["method"])}
+              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+            >
+              {deliveryRules.map((rule) => (
+                <option key={rule.slug} value={rule.method}>
+                  {rule.title} ({formatMoney(rule.fee)})
+                </option>
+              ))}
+            </select>
+            <textarea
+              name="notes_input"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={4}
+              placeholder="Order notes"
+              className="rounded-[1.5rem] border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+            />
+          </div>
+
+          <div className="mt-6 rounded-[1.5rem] bg-white/70 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Delivery</p>
+            <div className="mt-2 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-lg font-bold text-primary">{deliveryRule?.title ?? "Delivery"}</p>
+                <p className="mt-1 text-sm leading-6 text-surface-muted">{deliveryRule?.description ?? ""}</p>
+              </div>
+              <p className="text-lg font-black text-primary">{formatMoney(deliveryFee)}</p>
+            </div>
+            {deliveryRule ? (
+              <p className="mt-2 text-xs uppercase tracking-[0.22em] text-secondary">
+                Minimum order {formatMoney(deliveryRule.minOrder)}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Review</p>
+              <h3 className="mt-2 font-display text-3xl text-primary">Basket summary</h3>
+            </div>
+            <div className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">{formatMoney(total)}</div>
+          </div>
+          <div className="mt-5 space-y-3">
+            {selectedProducts.length ? (
+              selectedProducts.map((product) => (
+                <div key={product.slug} className="flex items-center gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.12)] px-4 py-3">
+                  {product.image ? (
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-16 w-16 shrink-0 rounded-[1rem] bg-[#fff8f4] object-contain p-1"
+                    />
+                  ) : (
+                    <div className={`h-16 w-16 shrink-0 rounded-[1rem] bg-gradient-to-br ${product.palette}`} />
+                  )}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-primary">{product.name}</p>
+                      {!product.available ? (
+                        <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary">
+                          unavailable
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-sm text-surface-muted">
+                      {product.quantity} × {formatMoney(product.price)}
+                    </p>
+                  </div>
+                  <p className="ml-auto font-semibold text-primary">
+                    {product.available ? formatMoney(product.price * product.quantity) : "not included"}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="rounded-[1.25rem] border border-dashed border-[rgba(144,111,107,0.18)] px-4 py-6 text-sm text-surface-muted">
+                No items selected yet.
+              </p>
+            )}
+          </div>
+
+          {unavailableSelections.length ? (
+            <div className="mt-5 rounded-[1.25rem] border border-[#e5c7be] bg-[#fbf0eb] px-4 py-3 text-sm text-primary">
+              {unavailableSelections.length} selected item{unavailableSelections.length === 1 ? "" : "s"} are currently unavailable and
+              will be excluded from the order until stock returns.
+            </div>
+          ) : null}
+
+          {!meetsMinimum && deliveryRule ? (
+            <div className="mt-5 rounded-[1.25rem] border border-[#e5c7be] bg-[#fbf0eb] px-4 py-3 text-sm text-primary">
+              Add {formatMoney(Number(deliveryRule.minOrder) - subtotal)} more to meet the minimum for {deliveryRule.title}.
+            </div>
+          ) : null}
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 text-base font-semibold text-primary"
+            >
+              Back to basket
+            </button>
+            <button
+              type="submit"
+              disabled={submitDisabled}
+              className="min-h-14 rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => setStep(2)}
+            >
+              Submit order
+            </button>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            {step === 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="min-h-14 rounded-full bg-[#f8ede8] px-5 text-base font-semibold text-primary"
+              >
+                Continue to review
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </form>
+  );
+}

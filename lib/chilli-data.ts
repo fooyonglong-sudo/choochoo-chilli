@@ -1,0 +1,1273 @@
+import { cateringOffers as seedCateringOffers, products as seedProducts, type Product } from "@/lib/catalog";
+import { recordAnalyticsEvent } from "@/lib/analytics";
+import { deliveryLabel, type DeliveryRule } from "@/lib/delivery";
+import { getPool, hasDatabaseUrl, query } from "@/lib/db";
+import { buildPayNowReference } from "@/lib/paynow";
+import { traceAndNotify, listAuditEvents } from "@/lib/trace";
+
+type ProductRow = {
+  slug: string;
+  name: string;
+  price: string | number;
+  heat: Product["heat"];
+  badge: string;
+  description: string;
+  notes: string[] | string;
+  ingredients: string[] | string;
+  palette: string;
+  image_url?: string;
+  featured: boolean;
+  collection: string;
+  stock_quantity?: number;
+  active?: boolean;
+  sort_order?: number;
+};
+
+type CateringOfferRow = {
+  title: string;
+  description: string;
+  cta: string;
+  category: string;
+  active?: boolean;
+  sort_order?: number;
+};
+
+type DeliveryRuleRow = {
+  slug: string;
+  method: "delivery" | "self-collection";
+  title: string;
+  description: string;
+  fee: string | number;
+  min_order: string | number;
+  active?: boolean;
+  sort_order?: number;
+  notes: string;
+};
+
+type AdminOrderRow = {
+  id: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  delivery_method: string;
+  notes: string;
+  status: string;
+  payment_mode: string;
+  payment_reference: string;
+  payment_status: string;
+  payment_reconciled_at: string | null;
+  delivery_rule_slug: string;
+  delivery_rule_title: string;
+  delivery_fee: string | number;
+  created_at: string;
+  updated_at: string;
+  items: Array<{
+    product_slug: string;
+    product_name: string | null;
+    quantity: number;
+    unit_price: string | number;
+  }> | string;
+};
+
+type AdminEnquiryRow = {
+  id: string;
+  customer_name: string;
+  customer_email: string;
+  event_date: string;
+  guest_count: number;
+  service_type: string;
+  message: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type AdminSubscriberRow = {
+  id: string;
+  email: string;
+  name: string;
+  source: string;
+  created_at: string;
+};
+
+type ConfirmationOutboxRow = {
+  id: string;
+  recipient_name: string;
+  recipient_email: string;
+  source_kind: string;
+  source_id: string;
+  template: string;
+  subject: string;
+  preview: string;
+  status: string;
+  payload: Record<string, unknown> | string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderIntentInput = {
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  notes: string;
+  deliveryMethod: string;
+  checkoutMode?: string;
+  initialStatus?: string;
+  productSlug?: string;
+  quantity?: number;
+  items?: Array<{
+    productSlug: string;
+    quantity: number;
+  }>;
+};
+
+export type CateringEnquiryInput = {
+  customerName: string;
+  customerEmail: string;
+  eventDate: string;
+  guestCount: number;
+  serviceType: string;
+  message: string;
+};
+
+export type NewsletterSubscriptionInput = {
+  email: string;
+  name?: string;
+  source?: string;
+};
+
+export type StorefrontSnapshot = {
+  databaseConnected: boolean;
+  productCount: number;
+  orderCount: number;
+  enquiryCount: number;
+  subscriberCount: number;
+  confirmationCount: number;
+  analyticsCount: number;
+  auditCount: number;
+  latestOrder?: {
+    customerName: string;
+    status: string;
+    createdAt: string;
+  };
+  latestEnquiry?: {
+    customerName: string;
+    serviceType: string;
+    createdAt: string;
+  };
+  latestSubscriber?: {
+    email: string;
+    name: string;
+    createdAt: string;
+  };
+  latestConfirmation?: {
+    recipientEmail: string;
+    template: string;
+    status: string;
+    createdAt: string;
+  };
+  latestAnalytics?: {
+    eventName: string;
+    path: string;
+    source: string;
+    createdAt: string;
+  };
+  latestAudit?: {
+    eventType: string;
+    source: string;
+    summary: string;
+    createdAt: string;
+  };
+};
+
+export type AdminOrderRecord = {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryMethod: string;
+  notes: string;
+  status: string;
+  paymentMode: string;
+  paymentReference: string;
+  paymentStatus: string;
+  paymentReconciledAt: string | null;
+  deliveryRuleSlug: string;
+  deliveryRuleTitle: string;
+  deliveryFee: number;
+  createdAt: string;
+  updatedAt: string;
+  items: Array<{
+    productSlug: string;
+    productName: string | null;
+    quantity: number;
+    unitPrice: number;
+  }>;
+};
+
+export type AdminEnquiryRecord = {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  eventDate: string;
+  guestCount: number;
+  serviceType: string;
+  message: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminSubscriberRecord = {
+  id: string;
+  email: string;
+  name: string;
+  source: string;
+  createdAt: string;
+};
+
+export type AdminConfirmationRecord = {
+  id: string;
+  recipientName: string;
+  recipientEmail: string;
+  sourceKind: string;
+  sourceId: string;
+  template: string;
+  subject: string;
+  preview: string;
+  status: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminProductRecord = {
+  slug: string;
+  name: string;
+  price: number;
+  collection: string;
+  badge: string;
+  stockQuantity: number;
+  available: boolean;
+  featured: boolean;
+  active: boolean;
+  updatedAt: string;
+};
+
+export type AdminDeliveryRuleRecord = {
+  slug: string;
+  method: "delivery" | "self-collection";
+  title: string;
+  description: string;
+  fee: number;
+  minOrder: number;
+  active: boolean;
+  sortOrder: number;
+  notes: string;
+  updatedAt?: string;
+};
+
+function toArray(value: string[] | string) {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function readRowsOrNull<T extends { [key: string]: unknown }>(text: string, params: unknown[] = []) {
+  try {
+    return await query<T>(text, params);
+  } catch {
+    return null;
+  }
+}
+
+function toProduct(row: ProductRow): Product {
+  const stockQuantity = Number(row.stock_quantity ?? 0);
+  return {
+    slug: row.slug,
+    name: row.name,
+    price: Number(row.price),
+    heat: row.heat,
+    badge: row.badge,
+    description: row.description,
+    notes: toArray(row.notes),
+    ingredients: toArray(row.ingredients),
+    palette: row.palette,
+    image: row.image_url || undefined,
+    featured: row.featured,
+    collection: row.collection,
+    stockQuantity,
+    available: Boolean(row.active ?? true) && stockQuantity > 0,
+  };
+}
+
+function toOrderRecord(row: AdminOrderRow): AdminOrderRecord {
+  const items = Array.isArray(row.items)
+    ? row.items
+    : (() => {
+        try {
+          const parsed = JSON.parse(row.items);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })();
+
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    customerEmail: row.customer_email,
+    customerPhone: row.customer_phone ?? "",
+    deliveryMethod: row.delivery_method,
+    notes: row.notes,
+    status: row.status,
+    paymentMode: row.payment_mode,
+    paymentReference: row.payment_reference,
+    paymentStatus: row.payment_status,
+    paymentReconciledAt: row.payment_reconciled_at,
+    deliveryRuleSlug: row.delivery_rule_slug,
+    deliveryRuleTitle: row.delivery_rule_title,
+    deliveryFee: Number(row.delivery_fee ?? 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items: items.map((item) => ({
+      productSlug: String(item.product_slug ?? ""),
+      productName: item.product_name ?? null,
+      quantity: Number(item.quantity ?? 0),
+      unitPrice: Number(item.unit_price ?? 0),
+    })),
+  };
+}
+
+function toEnquiryRecord(row: AdminEnquiryRow): AdminEnquiryRecord {
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    customerEmail: row.customer_email,
+    eventDate: row.event_date,
+    guestCount: row.guest_count,
+    serviceType: row.service_type,
+    message: row.message,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toSubscriberRecord(row: AdminSubscriberRow): AdminSubscriberRecord {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    source: row.source,
+    createdAt: row.created_at,
+  };
+}
+
+function toDeliveryRule(row: DeliveryRuleRow): DeliveryRule {
+  return {
+    slug: row.slug,
+    method: row.method,
+    title: row.title,
+    description: row.description,
+    fee: Number(row.fee ?? 0),
+    minOrder: Number(row.min_order ?? 0),
+    active: Boolean(row.active ?? true),
+    sortOrder: Number(row.sort_order ?? 0),
+    notes: row.notes,
+  };
+}
+
+function safeJsonParseObject(value: string) {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function toConfirmationRecord(row: ConfirmationOutboxRow): AdminConfirmationRecord {
+  const payload = typeof row.payload === "string" ? safeJsonParseObject(row.payload) : row.payload;
+  return {
+    id: row.id,
+    recipientName: row.recipient_name,
+    recipientEmail: row.recipient_email,
+    sourceKind: row.source_kind,
+    sourceId: row.source_id,
+    template: row.template,
+    subject: row.subject,
+    preview: row.preview,
+    status: row.status,
+    payload,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function orderConfirmationDraft(input: OrderIntentInput, orderId: string, orderStatus: string, paymentReference: string) {
+  const isPaymentPending = orderStatus === "payment_pending";
+  return {
+    recipientName: input.customerName,
+    recipientEmail: input.customerEmail,
+    sourceKind: "order",
+    sourceId: orderId,
+    template: "order_confirmation",
+    subject: isPaymentPending
+      ? "Your ChooChoo Chilli PayNow checkout is ready"
+      : "Your ChooChoo Chilli order request is queued",
+    preview: isPaymentPending
+      ? `We received your order request for ${input.customerName}. Complete the PayNow checkout using reference ${paymentReference}.`
+      : `We received your order request for ${input.customerName}. The kitchen review step is next.`,
+    payload: {
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      deliveryMethod: input.deliveryMethod,
+      checkoutMode: input.checkoutMode ?? "intent-only",
+      orderStatus,
+      paymentReference,
+      items: input.items?.length ? input.items : input.productSlug ? [{ productSlug: input.productSlug, quantity: input.quantity ?? 1 }] : [],
+    },
+  };
+}
+
+function enquiryConfirmationDraft(input: CateringEnquiryInput, enquiryId: string) {
+  return {
+    recipientName: input.customerName,
+    recipientEmail: input.customerEmail,
+    sourceKind: "enquiry",
+    sourceId: enquiryId,
+    template: "enquiry_confirmation",
+    subject: "Your ChooChoo Chilli catering enquiry is queued",
+    preview: `We received your catering enquiry for ${input.eventDate} and will review the details next.`,
+    payload: {
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      eventDate: input.eventDate,
+      guestCount: input.guestCount,
+      serviceType: input.serviceType,
+    },
+  };
+}
+
+function newsletterConfirmationDraft(input: NewsletterSubscriptionInput, subscriptionId: string) {
+  return {
+    recipientName: input.name ?? "",
+    recipientEmail: input.email,
+    sourceKind: "newsletter",
+    sourceId: subscriptionId,
+    template: "newsletter_confirmation",
+    subject: "You’re on the ChooChoo Chilli updates list",
+    preview: `We have queued an updates confirmation for ${input.email}.`,
+    payload: {
+      email: input.email,
+      name: input.name ?? "",
+      source: input.source ?? "homepage",
+    },
+  };
+}
+
+async function queueConfirmationRecord(input: {
+  recipientName: string;
+  recipientEmail: string;
+  sourceKind: string;
+  sourceId: string;
+  template: string;
+  subject: string;
+  preview: string;
+  payload: Record<string, unknown>;
+}) {
+  if (!hasDatabaseUrl()) {
+    return null;
+  }
+
+  const rows = await query<{ id: string }>(
+    `insert into confirmation_outbox (
+       recipient_name,
+       recipient_email,
+       source_kind,
+       source_id,
+       template,
+       subject,
+       preview,
+       payload,
+       status
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'queued')
+     returning id`,
+    [
+      input.recipientName,
+      input.recipientEmail,
+      input.sourceKind,
+      input.sourceId,
+      input.template,
+      input.subject,
+      input.preview,
+      JSON.stringify(input.payload),
+    ],
+  );
+
+  return rows?.[0];
+}
+
+export async function getProducts(): Promise<Product[]> {
+  const rows = await readRowsOrNull<ProductRow>(
+    `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
+     from products
+     where active = true
+     order by sort_order asc, name asc`,
+  );
+
+  if (!rows?.length) {
+    return seedProducts;
+  }
+
+  return rows.map(toProduct);
+}
+
+export async function getFeaturedProducts(limit = 3): Promise<Product[]> {
+  const rows = await readRowsOrNull<ProductRow>(
+    `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
+     from products
+     where active = true and featured = true
+     order by sort_order asc, name asc
+     limit $1`,
+    [limit],
+  );
+
+  if (!rows?.length) {
+    return seedProducts.filter((product) => product.featured).slice(0, limit);
+  }
+
+  return rows.map(toProduct);
+}
+
+export async function getProductBySlug(slug: string): Promise<Product | undefined> {
+  const rows = await readRowsOrNull<ProductRow>(
+    `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
+     from products
+     where active = true and slug = $1
+     limit 1`,
+    [slug],
+  );
+
+  if (!rows?.length) {
+    return seedProducts.find((product) => product.slug === slug);
+  }
+
+  return toProduct(rows[0]);
+}
+
+export async function getCateringOffers() {
+  const rows = await readRowsOrNull<CateringOfferRow>(
+    `select title, description, cta, category
+     from catering_offers
+     where active = true
+     order by sort_order asc, title asc`,
+  );
+
+  if (!rows?.length) {
+    return seedCateringOffers;
+  }
+
+  return rows;
+}
+
+export async function getDeliveryRules() {
+  const rows = await readRowsOrNull<DeliveryRuleRow>(
+    `select slug, method, title, description, fee, min_order, active, sort_order, notes
+     from delivery_rules
+     where active = true
+     order by sort_order asc, title asc`,
+  );
+
+  if (!rows?.length) {
+    return [
+      {
+        slug: "sg-delivery",
+        method: "delivery" as const,
+        title: "Delivery across Singapore",
+        description: "Same-day or next-day delivery depending on the slot and route.",
+        fee: 8,
+        minOrder: 35,
+        active: true,
+        sortOrder: 1,
+        notes: "",
+      },
+      {
+        slug: "self-collection",
+        method: "self-collection" as const,
+        title: "Self-collection",
+        description: "Collect from the kitchen or agreed pickup point with no delivery fee.",
+        fee: 0,
+        minOrder: 0,
+        active: true,
+        sortOrder: 2,
+        notes: "",
+      },
+    ];
+  }
+
+  return rows.map(toDeliveryRule);
+}
+
+export async function createOrderIntent(input: OrderIntentInput) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const items = input.items?.length
+    ? input.items
+    : input.productSlug
+      ? [{ productSlug: input.productSlug, quantity: input.quantity ?? 1 }]
+      : [];
+
+  if (!items.length) {
+    throw new Error("At least one line item is required");
+  }
+
+  const pool = getPool();
+  if (!pool) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+  const client = await pool.connect();
+
+  try {
+    await client.query("begin");
+
+    const inventoryRows = await client.query<{
+      slug: string;
+      name: string;
+      stock_quantity: number;
+      active: boolean;
+    }>(
+      `select slug, name, stock_quantity, active
+       from products
+       where slug = any($1::text[])
+       for update`,
+      [items.map((item) => item.productSlug)],
+    );
+
+    const inventory = new Map(inventoryRows.rows?.map((row) => [row.slug, row]) ?? []);
+    for (const item of items) {
+      const product = inventory.get(item.productSlug);
+      if (!product || !product.active || Number(product.stock_quantity ?? 0) < item.quantity) {
+        throw new Error(`Product ${item.productSlug} is unavailable or out of stock`);
+      }
+    }
+
+    const deliveryRules = await client.query<{
+      slug: string;
+      method: "delivery" | "self-collection";
+      title: string;
+      fee: number;
+      min_order: number;
+    }>(
+      `select slug, method, title, fee, min_order
+       from delivery_rules
+       where active = true`,
+    );
+
+    const deliveryRule =
+      deliveryRules.rows.find((rule) => rule.method === input.deliveryMethod) ??
+      deliveryRules.rows.find((rule) => rule.method === "delivery") ??
+      deliveryRules.rows[0];
+    const deliveryFee = Number(deliveryRule?.fee ?? 0);
+    const computedSubtotalRows = await client.query<{ subtotal: string }>(
+      `select coalesce(sum(p.price * items.quantity), 0)::text as subtotal
+       from jsonb_to_recordset($1::jsonb) as items(product_slug text, quantity integer)
+       join products p on p.slug = items.product_slug`,
+      [JSON.stringify(items)],
+    );
+    const computedSubtotal = Number(computedSubtotalRows.rows?.[0]?.subtotal ?? 0);
+    if (computedSubtotal < Number(deliveryRule?.min_order ?? 0)) {
+      throw new Error(`Minimum order for ${deliveryRule?.title ?? "selected delivery option"} is SGD ${Number(deliveryRule?.min_order ?? 0).toFixed(2)}`);
+    }
+    const deliveryRuleSlug = deliveryRule?.slug ?? "";
+    const deliveryRuleTitle = deliveryRule?.title ?? deliveryLabel(input.deliveryMethod);
+    const paymentMode = input.checkoutMode === "hosted" ? "paynow" : input.checkoutMode === "bank-transfer" ? "bank-transfer" : "intent-only";
+    const paymentStatus = paymentMode === "intent-only" ? "not_required" : "pending";
+
+    const orderRows = await client.query<{ id: string }>(
+      `with order_row as (
+        insert into orders (
+          customer_name,
+          customer_email,
+          customer_phone,
+          delivery_method,
+          notes,
+          status,
+          payment_mode,
+          payment_reference,
+          payment_status,
+          delivery_rule_slug,
+          delivery_rule_title,
+          delivery_fee
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        returning id
+      ),
+      line_item as (
+        insert into order_items (
+          order_id,
+          product_slug,
+          quantity,
+          unit_price
+        )
+        select
+          order_row.id,
+          items.product_slug,
+          items.quantity,
+          coalesce((select price from products where slug = items.product_slug limit 1), 0)
+        from order_row
+        cross join jsonb_to_recordset($14::jsonb) as items(product_slug text, quantity integer)
+        returning order_id
+      ),
+      stock_update as (
+        update products
+        set stock_quantity = products.stock_quantity - items.quantity,
+            updated_at = now()
+        from jsonb_to_recordset($14::jsonb) as items(product_slug text, quantity integer)
+        where products.slug = items.product_slug
+          and products.active = true
+          and products.stock_quantity >= items.quantity
+        returning products.slug
+      )
+      select id from order_row`,
+      [
+        input.customerName,
+        input.customerEmail,
+        input.customerPhone ?? "",
+        input.deliveryMethod,
+        input.notes,
+        input.initialStatus ?? "new",
+        paymentMode,
+        "",
+        paymentStatus,
+        deliveryRuleSlug,
+        deliveryRuleTitle,
+        deliveryFee,
+        JSON.stringify(items),
+      ],
+    );
+
+    if ((orderRows.rows?.length ?? 0) === 0) {
+      throw new Error("Unable to create order intent");
+    }
+
+    const orderId = orderRows.rows[0].id;
+    const paymentReference = paymentMode === "intent-only" ? "" : buildPayNowReference(orderId);
+
+    if (paymentReference) {
+      await client.query(
+        `update orders
+         set payment_reference = $2,
+             updated_at = now()
+         where id = $1`,
+        [orderId, paymentReference],
+      );
+    }
+
+    const confirmation = orderConfirmationDraft(input, orderId, input.initialStatus ?? "new", paymentReference);
+    await client.query(
+      `insert into confirmation_outbox (
+         recipient_name,
+         recipient_email,
+         source_kind,
+         source_id,
+         template,
+         subject,
+         preview,
+         payload,
+         status
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'queued')`,
+      [
+        confirmation.recipientName,
+        confirmation.recipientEmail,
+        confirmation.sourceKind,
+        confirmation.sourceId,
+        confirmation.template,
+        confirmation.subject,
+        confirmation.preview,
+        JSON.stringify(confirmation.payload),
+      ],
+    );
+
+    await client.query("commit");
+
+    await traceAndNotify({
+      eventType: "order_created",
+      source: "storefront",
+      summary: `${input.customerName} placed an order for ${items.length} item(s) via ${input.checkoutMode ?? "intent-only"} checkout`,
+      payload: {
+        customerName: input.customerName,
+        customerEmail: input.customerEmail,
+        deliveryMethod: input.deliveryMethod,
+        deliveryRuleSlug,
+        deliveryRuleTitle,
+        deliveryFee,
+        subtotal: computedSubtotal,
+        checkoutMode: input.checkoutMode ?? "intent-only",
+        items,
+      },
+    });
+
+    await recordAnalyticsEvent({
+      eventName: "order_conversion",
+      source: "storefront",
+      path: "/api/orders",
+      payload: {
+        customerEmail: input.customerEmail,
+        deliveryMethod: input.deliveryMethod,
+        checkoutMode: input.checkoutMode ?? "intent-only",
+        itemCount: items.length,
+      },
+    }).catch(() => null);
+
+    return orderRows.rows?.[0];
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function createCateringEnquiry(input: CateringEnquiryInput) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const rows = await query<{ id: string }>(
+    `insert into catering_enquiries (
+       customer_name,
+       customer_email,
+       event_date,
+       guest_count,
+       service_type,
+       message,
+       status
+     ) values ($1, $2, $3, $4, $5, $6, 'new')
+     returning id`,
+    [
+      input.customerName,
+      input.customerEmail,
+      input.eventDate,
+      input.guestCount,
+      input.serviceType,
+      input.message,
+    ],
+  );
+
+  if (rows?.[0]?.id) {
+    await queueConfirmationRecord(enquiryConfirmationDraft(input, rows[0].id));
+  }
+
+  await traceAndNotify({
+    eventType: "enquiry_created",
+    source: "storefront",
+    summary: `${input.customerName} submitted a catering enquiry`,
+    payload: {
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      eventDate: input.eventDate,
+      guestCount: input.guestCount,
+      serviceType: input.serviceType,
+    },
+  });
+
+  await recordAnalyticsEvent({
+    eventName: "enquiry_conversion",
+    source: "storefront",
+    path: "/api/enquiries",
+    payload: {
+      customerEmail: input.customerEmail,
+      serviceType: input.serviceType,
+      guestCount: input.guestCount,
+    },
+  }).catch(() => null);
+
+  return rows?.[0];
+}
+
+export async function createNewsletterSubscription(input: NewsletterSubscriptionInput) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const rows = await query<{ id: string }>(
+    `insert into newsletter_subscribers (email, name, source)
+     values ($1, $2, $3)
+     on conflict (email) do update
+     set name = excluded.name,
+         source = excluded.source
+     returning id`,
+    [input.email, input.name ?? "", input.source ?? "homepage"],
+  );
+
+  if (rows?.[0]?.id) {
+    await queueConfirmationRecord(newsletterConfirmationDraft(input, rows[0].id));
+  }
+
+  await traceAndNotify({
+    eventType: "newsletter_subscribed",
+    source: "homepage",
+    summary: `${input.email} subscribed to updates`,
+    payload: {
+      email: input.email,
+      name: input.name ?? "",
+      source: input.source ?? "homepage",
+    },
+  });
+
+  await recordAnalyticsEvent({
+    eventName: "newsletter_conversion",
+    source: "homepage",
+    path: "/api/newsletter/subscribe",
+    payload: {
+      email: input.email,
+      name: input.name ?? "",
+      source: input.source ?? "homepage",
+    },
+  }).catch(() => null);
+
+  return rows?.[0];
+}
+
+export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {
+  const databaseConnected = hasDatabaseUrl();
+  if (!databaseConnected) {
+    return {
+      databaseConnected: false,
+      productCount: seedProducts.length,
+      orderCount: 0,
+      enquiryCount: 0,
+      subscriberCount: 0,
+      confirmationCount: 0,
+      analyticsCount: 0,
+      auditCount: 0,
+    };
+  }
+
+  try {
+    const [
+      productCountRows,
+      orderCountRows,
+      enquiryCountRows,
+      subscriberCountRows,
+      confirmationCountRows,
+      analyticsCountRows,
+      auditCountRows,
+      latestOrderRows,
+      latestEnquiryRows,
+      latestSubscriberRows,
+      latestConfirmationRows,
+      latestAnalyticsRows,
+      latestAuditRows,
+    ] = await Promise.all([
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from products where active = true`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from orders`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from catering_enquiries`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from newsletter_subscribers`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from confirmation_outbox`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from analytics_events`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from audit_events`),
+      readRowsOrNull<{ customer_name: string; status: string; created_at: string }>(`
+        select customer_name, status, created_at
+        from orders
+        order by created_at desc
+        limit 1
+      `),
+      readRowsOrNull<{ customer_name: string; service_type: string; created_at: string }>(`
+        select customer_name, service_type, created_at
+        from catering_enquiries
+        order by created_at desc
+        limit 1
+      `),
+      readRowsOrNull<{ email: string; name: string; created_at: string }>(`
+        select email, name, created_at
+        from newsletter_subscribers
+        order by created_at desc
+        limit 1
+      `),
+      readRowsOrNull<{ recipient_email: string; template: string; status: string; created_at: string }>(`
+        select recipient_email, template, status, created_at
+        from confirmation_outbox
+        order by created_at desc
+        limit 1
+      `),
+      readRowsOrNull<{ event_name: string; path: string; source: string; created_at: string }>(`
+        select event_name, path, source, created_at
+        from analytics_events
+        order by created_at desc
+        limit 1
+      `),
+      listAuditEvents(1).catch(() => []),
+    ]);
+
+    return {
+      databaseConnected,
+      productCount: Number(productCountRows?.[0]?.count ?? seedProducts.length),
+      orderCount: Number(orderCountRows?.[0]?.count ?? 0),
+      enquiryCount: Number(enquiryCountRows?.[0]?.count ?? 0),
+      subscriberCount: Number(subscriberCountRows?.[0]?.count ?? 0),
+      confirmationCount: Number(confirmationCountRows?.[0]?.count ?? 0),
+      analyticsCount: Number(analyticsCountRows?.[0]?.count ?? 0),
+      auditCount: Number(auditCountRows?.[0]?.count ?? 0),
+      latestOrder: latestOrderRows?.[0]
+        ? {
+            customerName: latestOrderRows[0].customer_name,
+            status: latestOrderRows[0].status,
+            createdAt: latestOrderRows[0].created_at,
+          }
+        : undefined,
+      latestEnquiry: latestEnquiryRows?.[0]
+        ? {
+            customerName: latestEnquiryRows[0].customer_name,
+            serviceType: latestEnquiryRows[0].service_type,
+            createdAt: latestEnquiryRows[0].created_at,
+          }
+        : undefined,
+      latestSubscriber: latestSubscriberRows?.[0]
+        ? {
+            email: latestSubscriberRows[0].email,
+            name: latestSubscriberRows[0].name,
+            createdAt: latestSubscriberRows[0].created_at,
+          }
+        : undefined,
+      latestConfirmation: latestConfirmationRows?.[0]
+        ? {
+            recipientEmail: latestConfirmationRows[0].recipient_email,
+            template: latestConfirmationRows[0].template,
+            status: latestConfirmationRows[0].status,
+            createdAt: latestConfirmationRows[0].created_at,
+          }
+        : undefined,
+      latestAnalytics: latestAnalyticsRows?.[0]
+        ? {
+            eventName: latestAnalyticsRows[0].event_name,
+            path: latestAnalyticsRows[0].path,
+            source: latestAnalyticsRows[0].source,
+            createdAt: latestAnalyticsRows[0].created_at,
+          }
+        : undefined,
+      latestAudit: latestAuditRows?.[0]
+        ? {
+            eventType: latestAuditRows[0].eventType,
+            source: latestAuditRows[0].source,
+            summary: latestAuditRows[0].summary,
+            createdAt: latestAuditRows[0].createdAt,
+          }
+        : undefined,
+    };
+  } catch {
+    return {
+      databaseConnected: false,
+      productCount: seedProducts.length,
+      orderCount: 0,
+      enquiryCount: 0,
+      subscriberCount: 0,
+      confirmationCount: 0,
+      analyticsCount: 0,
+      auditCount: 0,
+    };
+  }
+}
+
+export async function listAdminOrders(limit = 20): Promise<AdminOrderRecord[]> {
+  const rows = await query<AdminOrderRow>(
+    `select
+       o.id,
+       o.customer_name,
+       o.customer_email,
+       o.customer_phone,
+       o.delivery_method,
+       o.notes,
+       o.status,
+       o.payment_mode,
+       o.payment_reference,
+       o.payment_status,
+       o.payment_reconciled_at,
+       coalesce(o.delivery_rule_slug, '') as delivery_rule_slug,
+       coalesce(o.delivery_rule_title, '') as delivery_rule_title,
+       coalesce(o.delivery_fee, 0) as delivery_fee,
+       o.created_at,
+       o.updated_at,
+       coalesce(
+         json_agg(
+           json_build_object(
+             'product_slug', oi.product_slug,
+             'product_name', p.name,
+             'quantity', oi.quantity,
+             'unit_price', oi.unit_price
+           )
+           order by oi.created_at asc
+         ) filter (where oi.id is not null),
+         '[]'::json
+       ) as items
+     from orders o
+     left join order_items oi on oi.order_id = o.id
+     left join products p on p.slug = oi.product_slug
+     group by o.id
+     order by o.created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map(toOrderRecord);
+}
+
+export async function listAdminEnquiries(limit = 20): Promise<AdminEnquiryRecord[]> {
+  const rows = await query<AdminEnquiryRow>(
+    `select id, customer_name, customer_email, event_date, guest_count, service_type, message, status, created_at, updated_at
+     from catering_enquiries
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map(toEnquiryRecord);
+}
+
+export async function listAdminSubscribers(limit = 20): Promise<AdminSubscriberRecord[]> {
+  const rows = await query<AdminSubscriberRow>(
+    `select id, email, name, source, created_at
+     from newsletter_subscribers
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map(toSubscriberRecord);
+}
+
+export async function listAdminConfirmations(limit = 20): Promise<AdminConfirmationRecord[]> {
+  const rows = await query<ConfirmationOutboxRow>(
+    `select id, recipient_name, recipient_email, source_kind, source_id, template, subject, preview, status, payload, created_at, updated_at
+     from confirmation_outbox
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map(toConfirmationRecord);
+}
+
+export async function updateOrderStatus(orderId: string, status: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const paymentStatus = status === "paid" ? "paid" : status === "payment_failed" ? "failed" : status === "payment_pending" ? "pending" : null;
+
+  await query(
+    `update orders
+     set status = $2,
+         payment_status = coalesce($3, payment_status),
+         payment_reconciled_at = case when $2 = 'paid' then coalesce(payment_reconciled_at, now()) else payment_reconciled_at end,
+         updated_at = now()
+     where id = $1`,
+    [orderId, status, paymentStatus],
+  );
+}
+
+export async function updateEnquiryStatus(enquiryId: string, status: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(
+    `update catering_enquiries
+     set status = $2, updated_at = now()
+     where id = $1`,
+    [enquiryId, status],
+  );
+}
+
+export async function listAdminProducts(limit = 20): Promise<AdminProductRecord[]> {
+  const rows = await query<
+    ProductRow & {
+      updated_at: string;
+    }
+  >(
+    `select slug, name, price, badge, collection, featured, active, stock_quantity, updated_at
+     from products
+     order by sort_order asc, name asc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map((row) => {
+    const stockQuantity = Number(row.stock_quantity ?? 0);
+    return {
+      slug: row.slug,
+      name: row.name,
+      price: Number(row.price),
+      collection: row.collection,
+      badge: row.badge,
+      stockQuantity,
+      available: Boolean(row.active ?? true) && stockQuantity > 0,
+      featured: Boolean(row.featured),
+      active: Boolean(row.active ?? true),
+      updatedAt: row.updated_at,
+    };
+  });
+}
+
+export async function listAdminDeliveryRules(limit = 20): Promise<AdminDeliveryRuleRecord[]> {
+  const rows = await query<DeliveryRuleRow & { updated_at: string }>(
+    `select slug, method, title, description, fee, min_order, active, sort_order, notes, updated_at
+     from delivery_rules
+     order by sort_order asc, title asc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map((row) => ({
+    slug: row.slug,
+    method: row.method,
+    title: row.title,
+    description: row.description,
+    fee: Number(row.fee ?? 0),
+    minOrder: Number(row.min_order ?? 0),
+    active: Boolean(row.active ?? true),
+    sortOrder: Number(row.sort_order ?? 0),
+    notes: row.notes,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function updateDeliveryRule(slug: string, fee: number, active?: boolean) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(
+    `update delivery_rules
+     set fee = $2,
+         active = coalesce($3, active),
+         updated_at = now()
+     where slug = $1`,
+    [slug, fee, typeof active === "boolean" ? active : null],
+  );
+}
+
+export async function updateProductInventory(productSlug: string, stockQuantity: number, active?: boolean) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(
+    `update products
+     set stock_quantity = $2,
+         active = coalesce($3, active),
+         updated_at = now()
+     where slug = $1`,
+    [productSlug, stockQuantity, typeof active === "boolean" ? active : null],
+  );
+}

@@ -1,0 +1,7 @@
+{
+  "/api/analytics/events/route": "app/api/analytics/events/route.js",
+  "/page": "app/page.js",
+  "/menu/page": "app/menu/page.js",
+  "/catering/page": "app/catering/page.js",
+  "/products/page": "app/products/page.js"
+}

@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { traceAndNotify } from "@/lib/trace";
+import { updateEnquiryStatus } from "@/lib/chilli-data";
+
+const allowedStatuses = new Set(["new", "reviewing", "quoted", "confirmed", "closed"]);
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const form = await request.formData();
+  const status = String(form.get("status") ?? "").trim();
+
+  if (!allowedStatuses.has(status)) {
+    return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+  }
+
+  try {
+    await updateEnquiryStatus(id, status);
+    await traceAndNotify({
+      eventType: "enquiry_status_updated",
+      source: "admin",
+      summary: `Enquiry ${id} moved to ${status}`,
+      payload: { enquiryId: id, status },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Unable to update enquiry status" },
+      { status: 503 },
+    );
+  }
+
+  return NextResponse.redirect(new URL("/admin", request.url), 303);
+}
