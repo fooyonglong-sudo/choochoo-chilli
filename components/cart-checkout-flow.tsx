@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 
 import type { Product } from "@/lib/catalog";
 import type { DeliveryRule } from "@/lib/delivery";
 import { formatMoney } from "@/lib/delivery";
+
+const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=97iEvO7MLB";
 
 type SelectedItem = {
   slug: string;
@@ -24,6 +27,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"paylah" | "other">("paylah");
   const [items, setItems] = useState<SelectedItem[]>(
     () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
   );
@@ -86,6 +90,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
       <input type="hidden" name="delivery_method" value={deliveryMethod} />
       <input type="hidden" name="delivery_rule_slug" value={deliveryRule?.slug ?? ""} />
       <input type="hidden" name="notes" value={notes} />
+      <input type="hidden" name="payment_mode" value={paymentMethod === "paylah" ? "paylah" : "intent-only"} />
 
       <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
         <div className="flex items-center justify-between gap-4">
@@ -239,6 +244,72 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
               </p>
             ) : null}
           </div>
+        </div>
+
+        {/* Payment method selection */}
+        <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Payment</p>
+          <h3 className="mt-2 font-display text-3xl text-primary">How to pay</h3>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("paylah")}
+              className={`rounded-[1.5rem] border-2 p-4 text-left transition ${
+                paymentMethod === "paylah"
+                  ? "border-primary bg-[#f5e3dc]"
+                  : "border-[rgba(144,111,107,0.2)] bg-white"
+              }`}
+            >
+              <p className="font-semibold text-primary">Pay via PayLah / PayNow</p>
+              <p className="mt-1 text-sm text-surface-muted">DBS PayLah or any PayNow-enabled bank app</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentMethod("other")}
+              className={`rounded-[1.5rem] border-2 p-4 text-left transition ${
+                paymentMethod === "other"
+                  ? "border-primary bg-[#f5e3dc]"
+                  : "border-[rgba(144,111,107,0.2)] bg-white"
+              }`}
+            >
+              <p className="font-semibold text-primary">Pay later / Other</p>
+              <p className="mt-1 text-sm text-surface-muted">We'll contact you to arrange payment</p>
+            </button>
+          </div>
+
+          {paymentMethod === "paylah" && (
+            <div className="mt-4 rounded-[1.5rem] border border-[rgba(144,111,107,0.18)] bg-[#faf3ef] p-5">
+              <p className="font-semibold text-primary">DBS PayLah / PayNow</p>
+              <p className="mt-2 text-sm leading-6 text-surface-muted">
+                Scan the QR code below, or click the PayLink button to pay on your phone. After payment, take a screenshot of your receipt and WhatsApp or Telegram it to us.
+              </p>
+              <div className="mt-4 flex flex-wrap items-start gap-6">
+                <div className="shrink-0">
+                  <Image
+                    src="/paynow/paylah-qr.jpg"
+                    alt="DBS PayLah QR code"
+                    width={160}
+                    height={160}
+                    className="rounded-[1rem] border border-[rgba(144,111,107,0.18)] bg-white p-2"
+                  />
+                  <p className="mt-2 text-center text-xs text-surface-muted">Scan to pay</p>
+                </div>
+                <div className="flex-1 space-y-3">
+                  <a
+                    href={PAYLAH_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-12 items-center rounded-full bg-[#d22d2d] px-6 py-3 text-sm font-semibold text-white"
+                  >
+                    Pay via DBS PayLink
+                  </a>
+                  <p className="text-xs leading-5 text-surface-muted">
+                    After payment, please send your receipt screenshot via WhatsApp or Telegram so we can confirm your order.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
