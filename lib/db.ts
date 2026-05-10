@@ -14,7 +14,12 @@ export function getPool() {
   }
 
   if (!pool) {
-    pool = new Pool({ connectionString });
+    pool = new Pool({
+      connectionString,
+      ssl: connectionString.includes("rds.amazonaws.com") || connectionString.includes("sslmode=require")
+        ? { rejectUnauthorized: false }
+        : false,
+    });
   }
 
   return pool;
