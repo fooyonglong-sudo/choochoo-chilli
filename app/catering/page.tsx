@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { menuHighlights, menuSections } from "@/lib/menu";
+import { bentoSets } from "@/lib/catalog";
 import { CateringEnquiryFlow } from "@/components/catering-enquiry-flow";
 import { MenuBrowser } from "@/components/menu-browser";
 
@@ -44,15 +45,50 @@ export default function CateringPage() {
         </div>
       </section>
 
+      {/* Bento sets reference */}
       <section className="mt-16">
-        <MenuBrowser
-          highlights={menuHighlights.filter((h) => h.slug !== "festive-bento")}
-          sections={menuSections}
-          festiveBentoSets={[]}
-          jarHighlights={[]}
-          showBentos={false}
-          showJars={false}
-        />
+        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Bento sets</p>
+        <h2 className="mt-2 font-display text-3xl tracking-tight text-primary">Available bento sets</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-surface-muted">
+          Order bento sets for lunch delivery, family events, or office meals. All sets include rice unless stated.
+        </p>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {bentoSets.map((set) => (
+            <div key={set.slug} className="rounded-[1.75rem] bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.28em] text-secondary">{set.title}</p>
+                <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-sm font-black text-primary">${set.price.toFixed(2)}</span>
+              </div>
+              <ul className="mt-3 space-y-1">
+                {set.items.map((item) => (
+                  <li key={item} className="text-sm leading-6 text-surface-muted">• {item}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Full catering menu reference */}
+      <section className="mt-12">
+        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Full catering menu</p>
+        <h2 className="mt-2 font-display text-3xl tracking-tight text-primary">Menu reference</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-surface-muted">
+          Browse the full catering menu below. Tell us which dishes you'd like in the enquiry form and we'll put together a quote.
+        </p>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {menuSections.map((section) => (
+            <div key={section.title} className="rounded-[1.75rem] bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-secondary">{section.title}</p>
+              <p className="mt-1 text-sm text-surface-muted">{section.description}</p>
+              <ul className="mt-3 space-y-1">
+                {section.items.map((item) => (
+                  <li key={item} className="text-sm leading-6 text-surface-muted">• {item}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </section>
 
       <div id="enquiry" className="mt-16 rounded-[2rem] bg-[#f5e3dc] p-6 sm:p-8">
