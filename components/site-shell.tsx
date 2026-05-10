@@ -62,6 +62,7 @@ export function SiteShell({
             <a href="https://wa.me/82333288" target="_blank" rel="noreferrer">WhatsApp us</a>
             <span>Payment via PayLah / PayNow</span>
             <Link href="/catering">Catering enquiries</Link>
+            <Link href="/admin" className="mt-4 text-xs text-surface-muted/50 hover:text-surface-muted">Admin login</Link>
           </div>
         </div>
       </footer>

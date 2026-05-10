@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getCheckoutPlan, getCheckoutMode } from "@/lib/checkout";
 import { buildPayNowReference, getPayNowConfig } from "@/lib/paynow";
 
-function resolveMode(value?: string) {
-  if (value === "hosted" || value === "bank-transfer" || value === "intent-only") {
+function resolveMode(value?: string, hasSessionId?: boolean) {
+  if (hasSessionId) return "stripe";
+  if (value === "hosted" || value === "bank-transfer" || value === "intent-only" || value === "stripe") {
     return value;
   }
 
@@ -13,31 +14,45 @@ function resolveMode(value?: string) {
 export default async function CartThanksPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ mode?: string; order_id?: string; payment?: string }>;
+  searchParams?: Promise<{ mode?: string; order_id?: string; payment?: string; session_id?: string }>;
 }) {
   const params = (await searchParams) ?? {};
-  const mode = resolveMode(params.mode);
+  const mode = resolveMode(params.mode, Boolean(params.session_id));
   const plan = getCheckoutPlan(mode);
   const payNow = mode === "hosted" ? getPayNowConfig() : null;
   const paymentState = params.payment ?? "";
   const orderReference = params.order_id ? buildPayNowReference(params.order_id) : "";
 
+  const isStripe = mode === "stripe";
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="rounded-[2rem] bg-white p-8 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">
-          {mode === "hosted" ? "PayNow / PayLah" : "Order intent saved"}
+          {isStripe ? "Payment received" : mode === "hosted" ? "PayNow / PayLah" : "Order intent saved"}
         </p>
         <h1 className="mt-2 font-display text-5xl tracking-tight">
-          {mode === "hosted"
-            ? "Thanks. Your PayNow payment is ready."
-            : "Thanks. Your order request is in the queue."}
+          {isStripe
+            ? "Thank you. Payment confirmed."
+            : mode === "hosted"
+              ? "Thanks. Your PayNow payment is ready."
+              : "Thanks. Your order request is in the queue."}
         </h1>
         <p className="mt-4 text-lg leading-8 text-surface-muted">
-          {mode === "hosted"
-            ? "Use the PayNow / PayLah instructions below, then send the payment screenshot if you want the order matched faster."
-            : plan.summary}
+          {isStripe
+            ? "Your order has been placed and payment received. We'll be in touch to confirm delivery or collection."
+            : mode === "hosted"
+              ? "Use the PayNow / PayLah instructions below, then send the payment screenshot if you want the order matched faster."
+              : plan.summary}
         </p>
+        {isStripe ? (
+          <div className="mt-6 rounded-[1.5rem] bg-[#e8f5e9] p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-green-700">Order confirmed</p>
+            <p className="mt-2 text-sm leading-6 text-surface-muted">
+              Payment processed securely by Stripe. You will receive an email confirmation shortly.
+            </p>
+          </div>
+        ) : null}
         {mode === "hosted" ? (
           <div className="mt-6 rounded-[1.5rem] bg-[#f8ede8] p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">PayNow details</p>

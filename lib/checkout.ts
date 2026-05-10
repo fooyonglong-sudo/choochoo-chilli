@@ -1,4 +1,4 @@
-export type CheckoutMode = "intent-only" | "hosted" | "bank-transfer";
+export type CheckoutMode = "intent-only" | "hosted" | "bank-transfer" | "stripe";
 
 type CheckoutPlan = {
   mode: CheckoutMode;
@@ -9,7 +9,7 @@ type CheckoutPlan = {
 
 function normalizeMode(value: string | undefined): CheckoutMode {
   const mode = value?.trim().toLowerCase();
-  if (mode === "hosted" || mode === "bank-transfer" || mode === "intent-only") {
+  if (mode === "hosted" || mode === "bank-transfer" || mode === "intent-only" || mode === "stripe") {
     return mode;
   }
 
@@ -35,6 +35,13 @@ export function getCheckoutPlan(mode: CheckoutMode = getCheckoutMode()): Checkou
         label: "Bank transfer",
         summary: "Orders are captured first and confirmed manually with payment instructions.",
         nextStep: "Show bank transfer instructions in the thank-you flow and admin review.",
+      };
+    case "stripe":
+      return {
+        mode,
+        label: "Pay by card or PayNow",
+        summary: "Orders are captured, then you're taken to a secure Stripe checkout to pay by card or PayNow.",
+        nextStep: "Payment handled by Stripe. Check your email for confirmation.",
       };
     case "intent-only":
     default:

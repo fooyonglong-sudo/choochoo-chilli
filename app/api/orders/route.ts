@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { createOrderIntent } from "@/lib/chilli-data";
+import { createOrderIntent, getProducts, getDeliveryRules } from "@/lib/chilli-data";
 import { getCheckoutMode } from "@/lib/checkout";
+import { getStripe } from "@/lib/stripe";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -8,6 +9,7 @@ export async function POST(request: Request) {
   const customerEmail = String(form.get("customer_email") ?? "").trim();
   const customerPhone = String(form.get("customer_phone") ?? "").trim();
   const deliveryMethod = String(form.get("delivery_method") ?? "delivery").trim();
+  const deliveryRuleSlug = String(form.get("delivery_rule_slug") ?? "").trim();
   const notes = String(form.get("notes") ?? "").trim();
   const productSlug = String(form.get("product_slug") ?? "").trim();
   const quantity = Number(form.get("quantity") ?? 1);
@@ -42,9 +44,59 @@ export async function POST(request: Request) {
       deliveryMethod,
       notes,
       checkoutMode: mode,
-      initialStatus: mode === "hosted" ? "payment_pending" : "new",
+      initialStatus: mode === "hosted" || mode === "stripe" ? "payment_pending" : "new",
       ...(items.length ? { items } : { productSlug, quantity }),
     });
+
+    if (mode === "stripe") {
+      const [products, deliveryRules] = await Promise.all([getProducts(), getDeliveryRules()]);
+      const orderItems = items.length ? items : [{ productSlug, quantity }];
+
+      const lineItems: {
+        price_data: { currency: string; product_data: { name: string }; unit_amount: number };
+        quantity: number;
+      }[] = [];
+
+      for (const orderItem of orderItems) {
+        const product = products.find((p) => p.slug === orderItem.productSlug);
+        if (product) {
+          lineItems.push({
+            price_data: {
+              currency: "sgd",
+              product_data: { name: product.name },
+              unit_amount: Math.round(product.price * 100),
+            },
+            quantity: orderItem.quantity,
+          });
+        }
+      }
+
+      const rule = deliveryRules.find((r) => r.slug === deliveryRuleSlug || r.method === deliveryMethod);
+      if (rule && Number(rule.fee) > 0) {
+        lineItems.push({
+          price_data: {
+            currency: "sgd",
+            product_data: { name: rule.title },
+            unit_amount: Math.round(Number(rule.fee) * 100),
+          },
+          quantity: 1,
+        });
+      }
+
+      const siteUrl = (process.env.CHILLI_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+      const stripe = getStripe();
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card", "paynow"],
+        mode: "payment",
+        line_items: lineItems,
+        customer_email: customerEmail,
+        metadata: { order_id: order.id, customer_phone: customerPhone },
+        success_url: `${siteUrl}/cart/thanks?session_id={CHECKOUT_SESSION_ID}&order_id=${encodeURIComponent(order.id)}`,
+        cancel_url: `${siteUrl}/cart`,
+      });
+
+      return NextResponse.redirect(session.url!, 303);
+    }
 
     if (mode === "hosted") {
       return NextResponse.redirect(
