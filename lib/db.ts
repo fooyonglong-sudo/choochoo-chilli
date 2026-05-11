@@ -18,16 +18,12 @@ export function getPool() {
     const hostname = url.hostname;
     const isLocalDatabase = hostname === "localhost" || hostname === "127.0.0.1";
 
-    // Force TLS behavior from code instead of inheriting conflicting ssl params
-    // from DATABASE_URL, which can cause Node to reject the certificate chain
-    // in Amplify even when the database should be reachable.
-    url.searchParams.delete("sslmode");
-    url.searchParams.delete("sslcert");
-    url.searchParams.delete("sslkey");
-    url.searchParams.delete("sslrootcert");
-
     pool = new Pool({
-      connectionString: url.toString(),
+      host: hostname,
+      port: Number(url.port || 5432),
+      database: url.pathname.replace(/^\//, ""),
+      user: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
       ssl: isLocalDatabase ? false : { rejectUnauthorized: false },
     });
   }
@@ -43,4 +39,21 @@ export async function query<T extends QueryResultRow>(text: string, params: unkn
 
   const result = await client.query<T>(text, params);
   return result.rows;
+}
+
+export async function pingDatabase() {
+  const client = getPool();
+  if (!client) {
+    return { ok: false, error: "DATABASE_URL is not configured" };
+  }
+
+  try {
+    await client.query("select 1");
+    return { ok: true as const };
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: error instanceof Error ? error.message : "Unknown database error",
+    };
+  }
 }
