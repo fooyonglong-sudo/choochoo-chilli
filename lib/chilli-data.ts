@@ -815,7 +815,7 @@ export async function createOrderIntent(input: OrderIntentInput) {
         checkoutMode: input.checkoutMode ?? "intent-only",
         items,
       },
-    });
+    }).catch(() => null);
 
     await recordAnalyticsEvent({
       eventName: "order_conversion",
@@ -865,7 +865,7 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
   );
 
   if (rows?.[0]?.id) {
-    await queueConfirmationRecord(enquiryConfirmationDraft(input, rows[0].id));
+    await queueConfirmationRecord(enquiryConfirmationDraft(input, rows[0].id)).catch(() => null);
   }
 
   await traceAndNotify({
@@ -879,7 +879,7 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
       guestCount: input.guestCount,
       serviceType: input.serviceType,
     },
-  });
+  }).catch(() => null);
 
   await recordAnalyticsEvent({
     eventName: "enquiry_conversion",
