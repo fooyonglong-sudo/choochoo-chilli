@@ -911,7 +911,7 @@ export async function createNewsletterSubscription(input: NewsletterSubscription
   );
 
   if (rows?.[0]?.id) {
-    await queueConfirmationRecord(newsletterConfirmationDraft(input, rows[0].id));
+    await queueConfirmationRecord(newsletterConfirmationDraft(input, rows[0].id)).catch(() => null);
   }
 
   await traceAndNotify({
@@ -923,7 +923,7 @@ export async function createNewsletterSubscription(input: NewsletterSubscription
       name: input.name ?? "",
       source: input.source ?? "homepage",
     },
-  });
+  }).catch(() => null);
 
   await recordAnalyticsEvent({
     eventName: "newsletter_conversion",
