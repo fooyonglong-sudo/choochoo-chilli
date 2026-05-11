@@ -108,6 +108,11 @@ export async function traceAndNotify(input: AuditEventInput) {
     .filter(Boolean)
     .join(" | ");
 
-  await sendSlackNotification(slackMessage);
+  try {
+    await sendSlackNotification(slackMessage);
+  } catch {
+    // Notification delivery should not fail the primary user action.
+  }
+
   return event;
 }
