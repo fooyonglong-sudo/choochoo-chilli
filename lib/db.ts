@@ -14,11 +14,21 @@ export function getPool() {
   }
 
   if (!pool) {
+    const url = new URL(connectionString);
+    const hostname = url.hostname;
+    const isLocalDatabase = hostname === "localhost" || hostname === "127.0.0.1";
+
+    // Force TLS behavior from code instead of inheriting conflicting ssl params
+    // from DATABASE_URL, which can cause Node to reject the certificate chain
+    // in Amplify even when the database should be reachable.
+    url.searchParams.delete("sslmode");
+    url.searchParams.delete("sslcert");
+    url.searchParams.delete("sslkey");
+    url.searchParams.delete("sslrootcert");
+
     pool = new Pool({
-      connectionString,
-      ssl: connectionString.includes("rds.amazonaws.com") || connectionString.includes("sslmode=require")
-        ? { rejectUnauthorized: false }
-        : false,
+      connectionString: url.toString(),
+      ssl: isLocalDatabase ? false : { rejectUnauthorized: false },
     });
   }
 
