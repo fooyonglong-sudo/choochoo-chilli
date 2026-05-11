@@ -8,6 +8,8 @@ if (process.env.DATABASE_URL) {
 }
 
 const nextConfig: NextConfig = {
+  // Required for Amplify Gen 1 SSR: ensures env vars are injected into the Lambda runtime
+  output: "standalone",
   // pg uses native Node.js APIs — must not be bundled by webpack
   serverExternalPackages: ["pg", "pg-native"],
 };
