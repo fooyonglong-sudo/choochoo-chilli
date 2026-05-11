@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+
+// Diagnostic endpoint — shows env var presence (never values) to confirm Amplify config
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const dbUrl = process.env.DATABASE_URL?.trim() ?? "";
+
+  // Redact the URL but show enough to confirm it's set and which host
+  let dbStatus = "NOT SET";
+  if (dbUrl) {
+    try {
+      const u = new URL(dbUrl);
+      dbStatus = `SET — host: ${u.hostname}, db: ${u.pathname.slice(1)}`;
+    } catch {
+      dbStatus = "SET (unparseable URL)";
+    }
+  }
+
+  return NextResponse.json({
+    ok: Boolean(dbUrl),
+    timestamp: new Date().toISOString(),
+    nodeEnv: process.env.NODE_ENV,
+    env: {
+      DATABASE_URL: dbStatus,
+      ADMIN_SECRET: process.env.ADMIN_SECRET ? "SET" : "NOT SET",
+      TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN ? "SET" : "NOT SET",
+      CHILLI_CHECKOUT_MODE: process.env.CHILLI_CHECKOUT_MODE ?? "NOT SET",
+      CHILLI_SITE_URL: process.env.CHILLI_SITE_URL ?? "NOT SET",
+    },
+  });
+}
