@@ -23,7 +23,7 @@ export async function GET() {
     nodeEnv: process.env.NODE_ENV,
     env: {
       DATABASE_URL: dbStatus,
-      ADMIN_SECRET: process.env.ADMIN_SECRET ? "SET" : "NOT SET",
+      CHILLI_ADMIN_PASSWORD: process.env.CHILLI_ADMIN_PASSWORD ? "SET" : "NOT SET",
       TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN ? "SET" : "NOT SET",
       CHILLI_CHECKOUT_MODE: process.env.CHILLI_CHECKOUT_MODE ?? "NOT SET",
       CHILLI_SITE_URL: process.env.CHILLI_SITE_URL ?? "NOT SET",
