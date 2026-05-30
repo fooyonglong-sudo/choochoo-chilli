@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // Required for Amplify Gen 1 SSR: ensures env vars are injected into the Lambda runtime
   output: "standalone",
   // pg uses native Node.js APIs — must not be bundled by webpack
-  serverExternalPackages: ["pg", "pg-native"],
+  serverExternalPackages: ["pg", "pg-native", "nodemailer"],
   // Amplify Gen 1 only injects env vars at build time, not into the Lambda runtime.
   // Explicitly baking server-side vars here makes them available at runtime.
   env: {
@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
     CHILLI_PAYNOW_PROXY_TYPE: process.env.CHILLI_PAYNOW_PROXY_TYPE ?? "",
     CHILLI_PAYNOW_REFERENCE_PREFIX: process.env.CHILLI_PAYNOW_REFERENCE_PREFIX ?? "",
     CHILLI_PAYNOW_QR_IMAGE_URL: process.env.CHILLI_PAYNOW_QR_IMAGE_URL ?? "",
+    GMAIL_USER: process.env.GMAIL_USER ?? "",
+    GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD ?? "",
   },
 };
 
