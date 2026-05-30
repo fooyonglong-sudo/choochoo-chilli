@@ -45,9 +45,9 @@ export const menuHighlights: MenuHighlight[] = [
   {
     slug: "home-made-chilli",
     title: "Home-Made Chilli",
-    description: "Belacan Chilli and HaeBeeHiam from the jar line.",
+    description: "Belacan, Thai Spicy, HaeBeeHiam, and Sambal Chilli from the jar line.",
     category: "Jars",
-    image: "/menu/chilli-jars.jpeg",
+    image: "/menu/sambal-chilli.jpeg",
   },
 ];
 
@@ -187,15 +187,27 @@ export const festiveBentoSets = [
 
 export const jarHighlights = [
   {
-    slug: "belacan-chilli",
+    slug: "sambal-chilli-small",
+    title: "Sambal Chilli",
+    description: "Homestyle sambal in small and large jars.",
+    image: "/menu/sambal-chilli.jpeg",
+  },
+  {
+    slug: "belacan-chilli-small",
     title: "Belacan Chilli",
-    description: "The jar line’s savoury, punchy chilli condiment.",
+    description: "Savoury belacan chilli in small and large jars.",
     image: "/menu/chilli-jars.jpeg",
   },
   {
-    slug: "hae-bee-hiam",
+    slug: "hae-bee-hiam-small",
     title: "HaeBeeHiam",
-    description: "Spicy dried prawn chilli with deep umami and texture.",
+    description: "Spicy dried prawn chilli in small and large jars.",
     image: "/menu/hae-bee-hiam.jpeg",
+  },
+  {
+    slug: "thai-spicy-chilli-small",
+    title: "Thai Spicy Chilli",
+    description: "Thai-style dipping sauce in a small jar.",
+    image: "/menu/thai-spicy-chilli.jpeg",
   },
 ];

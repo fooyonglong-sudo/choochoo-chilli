@@ -14,8 +14,8 @@ export default async function ProductsPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Home Made Chilli</p>
         <h1 className="mt-2 font-display text-5xl tracking-tight text-primary">Choose a jar, then go straight to cart.</h1>
         <p className="mt-4 max-w-2xl text-lg leading-8 text-surface-muted">
-          This page is only for the jar line from the menu PDF. Big photos, large buttons, and a simple checkout path
-          for customers who want a fast order.
+          This page is only for the jar line from the menu PDF. Belacan, HaeBeeHiam, and Sambal come in small and large
+          jars; Thai Spicy Chilli comes in a small jar only.
         </p>
         <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold text-secondary">
           <span className="rounded-full bg-[#f6ebe8] px-4 py-3">{availableCount} available</span>

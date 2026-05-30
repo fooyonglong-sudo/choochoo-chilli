@@ -364,7 +364,7 @@ export default async function AdminPage({
 
       {section === "inventory" ? (
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
-          <AdminPanel title="Jars availability" description="Keep this simple. Turn a jar off if you want to stop taking orders." count={products.length}>
+          <AdminPanel title="Jar prices & availability" description="Update each small and large jar price, or turn a jar off if you want to stop taking orders. Thai Spicy Chilli has a small jar only." count={products.length}>
             <div className="grid gap-3">
               {products.map((product) => (
                 <article key={product.slug} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">

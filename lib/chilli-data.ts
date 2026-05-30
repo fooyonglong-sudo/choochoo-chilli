@@ -1225,6 +1225,7 @@ export async function listAdminProducts(limit = 20): Promise<AdminProductRecord[
   >(
     `select slug, name, price, badge, collection, featured, active, stock_quantity, updated_at
      from products
+     where slug not in ('sambal-chilli', 'belachan-chilli', 'hae-bee-hiam', 'thai-chilli', 'thai-spicy-chilli-big')
      order by sort_order asc, name asc
      limit $1`,
     [limit],
