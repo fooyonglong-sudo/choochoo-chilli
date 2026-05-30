@@ -82,13 +82,6 @@ export default async function ProductDetailPage({
             </ul>
           </div>
 
-          <div className="rounded-[1.75rem] bg-[#f5e3dc] p-6">
-            <h2 className="font-display text-3xl text-primary">Why this page is simple</h2>
-            <p className="mt-4 text-sm leading-7 text-surface-muted">
-              The jar pages stay visual and direct. A customer should be able to see the food clearly, understand the
-              heat and price quickly, and get to cart without getting lost.
-            </p>
-          </div>
         </div>
       </div>
     </div>
