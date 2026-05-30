@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // Required for Amplify Gen 1 SSR: ensures env vars are injected into the Lambda runtime
   output: "standalone",
   // pg uses native Node.js APIs — must not be bundled by webpack
-  serverExternalPackages: ["pg", "pg-native", "nodemailer"],
+  serverExternalPackages: ["pg", "nodemailer"],
   // Amplify Gen 1 only injects env vars at build time, not into the Lambda runtime.
   // Explicitly baking server-side vars here makes them available at runtime.
   env: {
