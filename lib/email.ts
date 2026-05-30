@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 
-const FROM_ADDRESS = "yoloagent1995@gmail.com";
+const FROM_ADDRESS = process.env.GMAIL_USER ?? "choochoochilli@gmail.com";
 const WHATSAPP_URL = "https://wa.me/6582333288";
 
 function getTransporter() {
