@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createCateringEnquiry } from "@/lib/chilli-data";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
+import { sendEnquiryConfirmation } from "@/lib/email";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -20,8 +21,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Phone number must be 8 digits" }, { status: 400 });
   }
 
+  const isRealEmail = !customerEmail.endsWith("@choochoochilli.local");
+  const phoneFromMessage = message.match(/Phone:\s*(\d{8})/i)?.[1] ?? customerPhone;
+
   try {
-    await createCateringEnquiry({ customerName, customerEmail, eventDate, guestCount, serviceType, message });
+    const result = await createCateringEnquiry({ customerName, customerEmail, eventDate, guestCount, serviceType, message });
+    if (isRealEmail && result?.enquiryNumber) {
+      sendEnquiryConfirmation({
+        enquiryNumber: result.enquiryNumber,
+        customerName,
+        customerEmail,
+        customerPhone: phoneFromMessage,
+        serviceType,
+        guestCount,
+        eventDate,
+        message,
+      }).catch(() => null);
+    }
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Unable to create enquiry";
     return NextResponse.json({ error: msg }, { status: 503 });
