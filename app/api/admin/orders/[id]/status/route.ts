@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
 import { updateOrderStatus } from "@/lib/chilli-data";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 const allowedStatuses = new Set([
   "new",
@@ -38,5 +39,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
   }
 
-  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
 }

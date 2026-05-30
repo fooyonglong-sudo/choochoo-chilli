@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
 import { updateProductInventory } from "@/lib/chilli-data";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   if (!(await isAdminAuthenticated())) {
@@ -15,9 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const redirectTo = String(form.get("redirect_to") ?? "/admin").trim() || "/admin";
 
   if (!Number.isFinite(stockQuantity) || stockQuantity < 0) {
-    const redirectUrl = new URL(redirectTo, request.url);
-    redirectUrl.searchParams.set("inventory_error", "1");
-    return NextResponse.redirect(redirectUrl, 303);
+    return NextResponse.redirect(siteRedirectUrl(`${redirectTo}${redirectTo.includes("?") ? "&" : "?"}inventory_error=1`), 303);
   }
 
   try {
@@ -35,5 +34,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     );
   }
 
-  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
 }

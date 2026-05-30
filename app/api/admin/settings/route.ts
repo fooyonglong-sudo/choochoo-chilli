@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { query } from "@/lib/db";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) {
@@ -27,5 +28,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
 }

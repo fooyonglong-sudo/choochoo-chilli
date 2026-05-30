@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
 import { updateDeliveryRule } from "@/lib/chilli-data";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   if (!(await isAdminAuthenticated())) {
@@ -35,5 +36,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     );
   }
 
-  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
 }

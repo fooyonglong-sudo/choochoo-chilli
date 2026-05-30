@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clearAdminSessionCookie } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request) {
   await traceAndNotify({
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
     summary: "Admin logged out",
   });
 
-  const response = NextResponse.redirect(new URL("/admin", request.url), 303);
+  const response = NextResponse.redirect(siteRedirectUrl("/admin"), 303);
   response.cookies.set(clearAdminSessionCookie());
   return response;
 }

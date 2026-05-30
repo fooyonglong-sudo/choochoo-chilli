@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createCateringEnquiry } from "@/lib/chilli-data";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
+import { siteRedirectUrl } from "@/lib/site-url";
 import { sendEnquiryConfirmation } from "@/lib/email";
 
 export async function POST(request: Request) {
@@ -43,5 +44,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: msg }, { status: 503 });
   }
 
-  return NextResponse.redirect(new URL(returnTo, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(returnTo), 303);
 }

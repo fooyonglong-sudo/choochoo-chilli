@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { setAdminSessionCookie, verifyAdminPassword } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -13,9 +14,7 @@ export async function POST(request: Request) {
       status: "blocked",
       summary: "Admin login attempt failed",
     });
-    const redirectUrl = new URL("/admin", request.url);
-    redirectUrl.searchParams.set("error", "1");
-    return NextResponse.redirect(redirectUrl, 303);
+    return NextResponse.redirect(siteRedirectUrl("/admin?error=1"), 303);
   }
 
   await traceAndNotify({
@@ -24,7 +23,7 @@ export async function POST(request: Request) {
     summary: "Admin logged in",
   });
 
-  const response = NextResponse.redirect(new URL("/admin", request.url), 303);
+  const response = NextResponse.redirect(siteRedirectUrl("/admin"), 303);
   response.cookies.set(setAdminSessionCookie());
   return response;
 }

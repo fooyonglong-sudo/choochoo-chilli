@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createNewsletterSubscription } from "@/lib/chilli-data";
+import { siteRedirectUrl } from "@/lib/site-url";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -24,5 +25,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL("/newsletter/thanks", request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl("/newsletter/thanks"), 303);
 }

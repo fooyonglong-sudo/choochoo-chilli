@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { siteRedirectUrl } from "@/lib/site-url";
 import { query } from "@/lib/db";
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   const submittedBy = formData.get("submitted_by")?.toString().trim() || "admin";
 
   if (!title || !description) {
-    return NextResponse.redirect(new URL("/admin?error=missing_fields", request.url));
+    return NextResponse.redirect(siteRedirectUrl("/admin?error=missing_fields"));
   }
 
   let telegramSent = false;
@@ -48,5 +49,5 @@ export async function POST(request: Request) {
     [title, description, submittedBy, telegramSent]
   );
 
-  return NextResponse.redirect(new URL("/admin?change_sent=1", request.url));
+  return NextResponse.redirect(siteRedirectUrl("/admin?change_sent=1"));
 }

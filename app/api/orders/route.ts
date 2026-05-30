@@ -3,6 +3,7 @@ import { createOrderIntent, getProducts, getDeliveryRules } from "@/lib/chilli-d
 import { getCheckoutMode } from "@/lib/checkout";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { getStripe } from "@/lib/stripe";
+import { siteRedirectUrl } from "@/lib/site-url";
 import { sendOrderConfirmation } from "@/lib/email";
 
 export async function POST(request: Request) {
@@ -147,5 +148,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL(`/cart/thanks?mode=${encodeURIComponent(mode)}`, request.url), 303);
+  return NextResponse.redirect(siteRedirectUrl(`/cart/thanks?mode=${encodeURIComponent(mode)}`), 303);
 }
