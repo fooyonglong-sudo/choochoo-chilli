@@ -6,6 +6,8 @@ import Image from "next/image";
 import type { Product } from "@/lib/catalog";
 import type { DeliveryRule } from "@/lib/delivery";
 import { formatMoney } from "@/lib/delivery";
+import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
+import { PostalAddressInput } from "@/components/postal-address-input";
 
 const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=97iEvO7MLB";
 
@@ -18,16 +20,21 @@ type CartCheckoutFlowProps = {
   products: Product[];
   deliveryRules: DeliveryRule[];
   initialItems?: SelectedItem[];
+  siteSettings?: Record<string, string>;
 };
 
-export function CartCheckoutFlow({ products, deliveryRules, initialItems }: CartCheckoutFlowProps) {
+export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSettings = {} }: CartCheckoutFlowProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliverySlot, setDeliverySlot] = useState("9am – 11:59am");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"paylah" | "other">("paylah");
+  const [pickupPointId, setPickupPointId] = useState("primary");
   const [items, setItems] = useState<SelectedItem[]>(
     () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
   );
@@ -55,7 +62,55 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
   const total = subtotal + deliveryFee;
   const meetsMinimum = subtotal >= Number(deliveryRule?.minOrder ?? 0);
   const submissionItems = availableSelections.map((item) => ({ productSlug: item.slug, quantity: item.quantity }));
-  const submitDisabled = !submissionItems.length || !customerName || !customerEmail || !customerPhone || !meetsMinimum;
+  const pickupOptions = useMemo(() => {
+    const options: Array<{ id: string; label: string; address: string; times: string }> = [];
+
+    const primaryLabel = siteSettings.pickup_primary_name?.trim() || "Main pickup point";
+    const primaryAddress = siteSettings.pickup_primary_address?.trim() || "";
+    const primaryTimes = siteSettings.pickup_primary_times?.trim() || "";
+    options.push({ id: "primary", label: primaryLabel, address: primaryAddress, times: primaryTimes });
+
+    if (siteSettings.pickup_secondary_enabled === "true") {
+      options.push({
+        id: "secondary",
+        label: siteSettings.pickup_secondary_name?.trim() || "Second pickup point",
+        address: siteSettings.pickup_secondary_address?.trim() || "",
+        times: siteSettings.pickup_secondary_times?.trim() || "",
+      });
+    }
+
+    return options;
+  }, [siteSettings]);
+  const selectedPickupPoint = pickupOptions.find((option) => option.id === pickupPointId) ?? pickupOptions[0];
+  const minDeliveryDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().split("T")[0];
+  }, []);
+
+  const compiledNotes =
+    deliveryMethod === "self-collection"
+      ? [
+          notes.trim(),
+          selectedPickupPoint ? `Pickup point: ${selectedPickupPoint.label}` : null,
+          selectedPickupPoint?.address ? `Pickup address: ${selectedPickupPoint.address}` : null,
+          selectedPickupPoint?.times ? `Pickup timing: ${selectedPickupPoint.times}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : [
+          deliveryAddress,
+          deliveryDate ? `Delivery date: ${deliveryDate} | Slot: ${deliverySlot}` : "",
+          notes.trim(),
+        ]
+          .filter(Boolean)
+          .join("\n");
+  const submitDisabled =
+    !submissionItems.length ||
+    !customerName ||
+    !isValidSingaporePhone(customerPhone) ||
+    !meetsMinimum ||
+    (deliveryMethod === "delivery" && (!deliveryAddress || !deliveryDate));
 
   function updateQuantity(slug: string, quantity: number) {
     setItems((current) => current.map((item) => (item.slug === slug ? { ...item, quantity } : item)).filter((item) => item.quantity > 0));
@@ -89,7 +144,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
       <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="delivery_method" value={deliveryMethod} />
       <input type="hidden" name="delivery_rule_slug" value={deliveryRule?.slug ?? ""} />
-      <input type="hidden" name="notes" value={notes} />
+      <input type="hidden" name="notes" value={compiledNotes} />
       <input type="hidden" name="payment_mode" value={paymentMethod === "paylah" ? "paylah" : "intent-only"} />
 
       <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
@@ -191,22 +246,34 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
               placeholder="Your name"
               className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
             />
-            <input
-              name="customer_email_input"
-              value={customerEmail}
-              onChange={(event) => setCustomerEmail(event.target.value)}
-              placeholder="Email address"
-              type="email"
-              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-            />
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                Email{" "}
+                <span className="font-normal normal-case tracking-normal text-surface-muted">
+                  (optional) — For Confirmation &amp; Receipt
+                </span>
+              </p>
+              <input
+                name="customer_email_input"
+                value={customerEmail}
+                onChange={(event) => setCustomerEmail(event.target.value)}
+                placeholder="Email address"
+                type="email"
+                className="min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+              />
+            </div>
             <input
               name="customer_phone_input"
               value={customerPhone}
-              onChange={(event) => setCustomerPhone(event.target.value)}
+              onChange={(event) => setCustomerPhone(normalizeSingaporePhone(event.target.value))}
               placeholder="Handphone number (e.g. 91234567)"
               type="tel"
+              inputMode="numeric"
+              pattern="[0-9]{8}"
+              maxLength={8}
               className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
             />
+            <p className="text-sm text-surface-muted">Use a Singapore 8-digit phone number.</p>
             <select
               name="delivery_method_input"
               value={deliveryMethod}
@@ -219,14 +286,83 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems }: Cart
                 </option>
               ))}
             </select>
+
+            {deliveryMethod === "delivery" ? (
+              <>
+                <div>
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                    Delivery address *
+                  </p>
+                  <PostalAddressInput onAddressChange={setDeliveryAddress} required />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                      Delivery date *
+                    </p>
+                    <input
+                      value={deliveryDate}
+                      onChange={(e) => setDeliveryDate(e.target.value)}
+                      type="date"
+                      min={minDeliveryDate}
+                      className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                    />
+                    <p className="mt-1.5 text-xs text-surface-muted">Minimum 1 week lead time.</p>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                      Time slot *
+                    </p>
+                    <select
+                      value={deliverySlot}
+                      onChange={(e) => setDeliverySlot(e.target.value)}
+                      className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                    >
+                      <option>9am – 11:59am</option>
+                      <option>12pm – 2:59pm</option>
+                      <option>3pm – 5:59pm</option>
+                      <option>6pm – 8:59pm</option>
+                      <option>9pm – 12am</option>
+                    </select>
+                  </div>
+                </div>
+              </>
+            ) : null}
+
             <textarea
               name="notes_input"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               rows={4}
-              placeholder="Order notes"
+              placeholder="Special instructions or additional notes"
               className="rounded-[1.5rem] border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
             />
+            {deliveryMethod === "self-collection" ? (
+              <div className="rounded-[1.5rem] bg-white/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Pickup point</p>
+                <div className="mt-3 grid gap-3">
+                  <select
+                    value={pickupPointId}
+                    onChange={(event) => setPickupPointId(event.target.value)}
+                    className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                  >
+                    {pickupOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedPickupPoint ? (
+                    <div className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3 text-sm text-surface-muted">
+                      <p className="font-semibold text-primary">{selectedPickupPoint.label}</p>
+                      {selectedPickupPoint.address ? <p className="mt-1 whitespace-pre-line">{selectedPickupPoint.address}</p> : null}
+                      {selectedPickupPoint.times ? <p className="mt-2">Collection time: {selectedPickupPoint.times}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-6 rounded-[1.5rem] bg-white/70 p-4">

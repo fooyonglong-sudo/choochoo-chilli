@@ -46,6 +46,7 @@ type DeliveryRuleRow = {
 
 type AdminOrderRow = {
   id: string;
+  order_number: string;
   customer_name: string;
   customer_email: string;
   customer_phone: string;
@@ -71,6 +72,7 @@ type AdminOrderRow = {
 
 type AdminEnquiryRow = {
   id: string;
+  enquiry_number: string;
   customer_name: string;
   customer_email: string;
   event_date: string;
@@ -182,6 +184,7 @@ export type StorefrontSnapshot = {
 
 export type AdminOrderRecord = {
   id: string;
+  orderNumber: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -207,6 +210,7 @@ export type AdminOrderRecord = {
 
 export type AdminEnquiryRecord = {
   id: string;
+  enquiryNumber: string;
   customerName: string;
   customerEmail: string;
   eventDate: string;
@@ -322,6 +326,7 @@ function toOrderRecord(row: AdminOrderRow): AdminOrderRecord {
 
   return {
     id: row.id,
+    orderNumber: row.order_number ?? "",
     customerName: row.customer_name,
     customerEmail: row.customer_email,
     customerPhone: row.customer_phone ?? "",
@@ -349,6 +354,7 @@ function toOrderRecord(row: AdminOrderRow): AdminOrderRecord {
 function toEnquiryRecord(row: AdminEnquiryRow): AdminEnquiryRecord {
   return {
     id: row.id,
+    enquiryNumber: row.enquiry_number ?? "",
     customerName: row.customer_name,
     customerEmail: row.customer_email,
     eventDate: row.event_date,
@@ -617,10 +623,18 @@ export async function getDeliveryRules() {
   return rows.map(toDeliveryRule);
 }
 
+function generateRefCode(prefix: string): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const rand = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  return `${prefix}-${rand}`;
+}
+
 export async function createOrderIntent(input: OrderIntentInput) {
   if (!hasDatabaseUrl()) {
     throw new Error("DATABASE_URL is not configured");
   }
+
+  const orderNumber = generateRefCode("ORD");
 
   const items = input.items?.length
     ? input.items
@@ -763,6 +777,14 @@ export async function createOrderIntent(input: OrderIntentInput) {
     const orderId = orderRows.rows[0].id;
     const paymentReference = paymentMode === "intent-only" ? "" : buildPayNowReference(orderId);
 
+    await client.query(
+      `update orders
+       set order_number = $2,
+           updated_at = now()
+       where id = $1`,
+      [orderId, orderNumber],
+    );
+
     if (paymentReference) {
       await client.query(
         `update orders
@@ -829,7 +851,7 @@ export async function createOrderIntent(input: OrderIntentInput) {
       },
     }).catch(() => null);
 
-    return orderRows.rows?.[0];
+    return { id: orderId, orderNumber };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
     throw error;
@@ -843,6 +865,8 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
     throw new Error("DATABASE_URL is not configured");
   }
 
+  const enquiryNumber = generateRefCode("ENQ");
+
   const rows = await query<{ id: string }>(
     `insert into catering_enquiries (
        customer_name,
@@ -851,8 +875,9 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
        guest_count,
        service_type,
        message,
+       enquiry_number,
        status
-     ) values ($1, $2, $3, $4, $5, $6, 'new')
+     ) values ($1, $2, $3, $4, $5, $6, $7, 'new')
      returning id`,
     [
       input.customerName,
@@ -861,6 +886,7 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
       input.guestCount,
       input.serviceType,
       input.message,
+      enquiryNumber,
     ],
   );
 
@@ -892,7 +918,8 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
     },
   }).catch(() => null);
 
-  return rows?.[0];
+  const enquiryId = rows?.[0]?.id;
+  return enquiryId ? { id: enquiryId, enquiryNumber } : undefined;
 }
 
 export async function createNewsletterSubscription(input: NewsletterSubscriptionInput) {
@@ -1083,6 +1110,7 @@ export async function listAdminOrders(limit = 20): Promise<AdminOrderRecord[]> {
   const rows = await query<AdminOrderRow>(
     `select
        o.id,
+       coalesce(o.order_number, '') as order_number,
        o.customer_name,
        o.customer_email,
        o.customer_phone,
@@ -1124,7 +1152,7 @@ export async function listAdminOrders(limit = 20): Promise<AdminOrderRecord[]> {
 
 export async function listAdminEnquiries(limit = 20): Promise<AdminEnquiryRecord[]> {
   const rows = await query<AdminEnquiryRow>(
-    `select id, customer_name, customer_email, event_date, guest_count, service_type, message, status, created_at, updated_at
+    `select id, coalesce(enquiry_number, '') as enquiry_number, customer_name, customer_email, event_date, guest_count, service_type, message, status, created_at, updated_at
      from catering_enquiries
      order by created_at desc
      limit $1`,
@@ -1242,7 +1270,7 @@ export async function listAdminDeliveryRules(limit = 20): Promise<AdminDeliveryR
   }));
 }
 
-export async function updateDeliveryRule(slug: string, fee: number, active?: boolean) {
+export async function updateDeliveryRule(slug: string, fee: number, minOrder?: number, active?: boolean) {
   if (!hasDatabaseUrl()) {
     throw new Error("DATABASE_URL is not configured");
   }
@@ -1250,10 +1278,11 @@ export async function updateDeliveryRule(slug: string, fee: number, active?: boo
   await query(
     `update delivery_rules
      set fee = $2,
-         active = coalesce($3, active),
+         min_order = coalesce($3, min_order),
+         active = coalesce($4, active),
          updated_at = now()
      where slug = $1`,
-    [slug, fee, typeof active === "boolean" ? active : null],
+    [slug, fee, typeof minOrder === "number" ? minOrder : null, typeof active === "boolean" ? active : null],
   );
 }
 
@@ -1270,4 +1299,28 @@ export async function updateProductInventory(productSlug: string, stockQuantity:
      where slug = $1`,
     [productSlug, stockQuantity, typeof active === "boolean" ? active : null],
   );
+}
+
+export async function getSiteSettings(): Promise<Record<string, string>> {
+  const rows = await query<{ key: string; value: string }>(
+    "SELECT key, value FROM site_settings ORDER BY key"
+  );
+  if (!rows) return {};
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+export async function listChangeRequests(limit = 20) {
+  const rows = await query<{
+    id: string;
+    title: string;
+    description: string;
+    submitted_by: string;
+    status: string;
+    telegram_sent: boolean;
+    created_at: string;
+  }>(
+    "SELECT id, title, description, submitted_by, status, telegram_sent, created_at FROM change_requests ORDER BY created_at DESC LIMIT $1",
+    [limit]
+  );
+  return rows ?? [];
 }

@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { createOrderIntent, getProducts, getDeliveryRules } from "@/lib/chilli-data";
 import { getCheckoutMode } from "@/lib/checkout";
+import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { getStripe } from "@/lib/stripe";
+import { sendOrderConfirmation } from "@/lib/email";
 
 export async function POST(request: Request) {
   const form = await request.formData();
   const customerName = String(form.get("customer_name") ?? "").trim();
   const customerEmail = String(form.get("customer_email") ?? "").trim();
-  const customerPhone = String(form.get("customer_phone") ?? "").trim();
+  const customerPhone = normalizeSingaporePhone(String(form.get("customer_phone") ?? "").trim());
   const deliveryMethod = String(form.get("delivery_method") ?? "delivery").trim();
   const deliveryRuleSlug = String(form.get("delivery_rule_slug") ?? "").trim();
   const notes = String(form.get("notes") ?? "").trim();
@@ -33,20 +35,56 @@ export async function POST(request: Request) {
   if (!customerName || !customerEmail || !customerPhone || (!items.length && (!productSlug || !Number.isFinite(quantity) || quantity < 1))) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
+  if (!isValidSingaporePhone(customerPhone)) {
+    return NextResponse.json({ error: "Phone number must be 8 digits" }, { status: 400 });
+  }
 
   const mode = getCheckoutMode();
 
+  const isRealEmail = !customerEmail.endsWith("@choochoochilli.local");
+
   try {
-    const order = await createOrderIntent({
-      customerName,
-      customerEmail,
-      customerPhone,
-      deliveryMethod,
-      notes,
-      checkoutMode: mode,
-      initialStatus: mode === "hosted" || mode === "stripe" ? "payment_pending" : "new",
-      ...(items.length ? { items } : { productSlug, quantity }),
-    });
+    const [order, allProducts] = await Promise.all([
+      createOrderIntent({
+        customerName,
+        customerEmail,
+        customerPhone,
+        deliveryMethod,
+        notes,
+        checkoutMode: mode,
+        initialStatus: mode === "hosted" || mode === "stripe" ? "payment_pending" : "new",
+        ...(items.length ? { items } : { productSlug, quantity }),
+      }),
+      isRealEmail ? getProducts() : Promise.resolve([] as Awaited<ReturnType<typeof getProducts>>),
+    ]);
+
+    if (isRealEmail && order?.orderNumber) {
+      const orderItems = items.length ? items : productSlug ? [{ productSlug, quantity }] : [];
+      const emailItems = orderItems.map((oi) => {
+        const p = allProducts.find((pr) => pr.slug === oi.productSlug);
+        return { productSlug: oi.productSlug, productName: p?.name ?? null, quantity: oi.quantity, unitPrice: p?.price ?? 0 };
+      });
+      const subtotal = emailItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+      const deliveryFeeMatch = notes.match(/Delivery fee[:\s]+\$?([\d.]+)/i);
+      const deliveryFeeAmount = deliveryFeeMatch ? Number(deliveryFeeMatch[1]) : 0;
+      const deliveryDateMatch = notes.match(/Delivery[:\s]+.+\n?.+?(\d{4}-\d{2}-\d{2})/);
+      const deliveryDateStr = notes.match(/Delivery date[:\s]+(\d{4}-\d{2}-\d{2})/i)?.[1] ?? "";
+      const deliverySlotMatch = notes.match(/Slot[:\s]+([^\n]+)/i)?.[1] ?? notes.match(/\d{1,2}[ap]m\s*[–-]\s*[\d:]+[ap]m/i)?.[0] ?? "";
+      const addressMatch = notes.split("\n")[0];
+      sendOrderConfirmation({
+        orderNumber: order.orderNumber,
+        customerName,
+        customerEmail,
+        customerPhone,
+        items: emailItems,
+        deliveryMethod,
+        deliveryAddress: deliveryMethod === "delivery" ? addressMatch : undefined,
+        deliveryDate: deliveryDateStr,
+        deliverySlot: deliverySlotMatch,
+        totalAmount: subtotal + deliveryFeeAmount,
+        paymentMode: mode === "hosted" ? "paylah" : "intent-only",
+      }).catch(() => null);
+    }
 
     if (mode === "stripe") {
       const [products, deliveryRules] = await Promise.all([getProducts(), getDeliveryRules()]);

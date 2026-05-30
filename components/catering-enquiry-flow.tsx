@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { menuSections } from "@/lib/menu";
+import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
+import { PostalAddressInput } from "@/components/postal-address-input";
 
 const DIETARY_OPTIONS = [
   "No Seafood",
@@ -18,35 +20,51 @@ export function CateringEnquiryFlow() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [eventSlot, setEventSlot] = useState("9am – 11:59am");
   const [quantity, setQuantity] = useState(10);
   const [menuInterests, setMenuInterests] = useState<string[]>([]);
   const [dietaryRestrictions, setDietaryRestrictions] = useState<string[]>([]);
 
   const syntheticEmail = `${customerPhone.replace(/\D+/g, "") || "lead"}@choochoochilli.local`;
+  const submittedEmail = customerEmail.trim() || syntheticEmail;
 
   const compiledMessage = [
+    `Phone: ${customerPhone || "Not specified"}`,
     `Menu interests: ${menuInterests.length ? menuInterests.join(", ") : "Not specified"}`,
     `Dietary restrictions: ${dietaryRestrictions.length ? dietaryRestrictions.join(", ") : "None"}`,
-    `Address: ${customerAddress || "Not specified"}`,
+    `Delivery address: ${customerAddress || "Not specified"}`,
+    `Event date: ${eventDate || "Not specified"} | Slot: ${eventSlot}`,
     `Quantity / pax: ${quantity}`,
   ].join("\n");
 
-  const step1Valid = Boolean(customerName && customerPhone && customerAddress && eventDate && quantity >= 1);
+  const step1Valid = Boolean(
+    customerName &&
+      isValidSingaporePhone(customerPhone) &&
+      customerAddress &&
+      eventDate &&
+      quantity >= 1,
+  );
 
   function toggleInterest(title: string) {
-    setMenuInterests((prev) => (prev.includes(title) ? prev.filter((i) => i !== title) : [...prev, title]));
+    setMenuInterests((prev) =>
+      prev.includes(title) ? prev.filter((i) => i !== title) : [...prev, title],
+    );
   }
 
   function toggleDietary(item: string) {
-    setDietaryRestrictions((prev) => (prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]));
+    setDietaryRestrictions((prev) =>
+      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item],
+    );
   }
 
   return (
     <form action="/api/enquiries" method="post" className="mt-8">
       <input type="hidden" name="customer_name" value={customerName} />
-      <input type="hidden" name="customer_email" value={syntheticEmail} />
+      <input type="hidden" name="customer_email" value={submittedEmail} />
+      <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="event_date" value={eventDate} />
       <input type="hidden" name="guest_count" value={String(quantity)} />
       <input type="hidden" name="service_type" value="Catering" />
@@ -84,26 +102,50 @@ export function CateringEnquiryFlow() {
               <input
                 value={customerName}
                 onChange={(event) => setCustomerName(event.target.value)}
-                placeholder="Your name"
+                placeholder="Your name *"
                 className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
               />
               <input
                 value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
-                placeholder="Phone number"
+                onChange={(event) => setCustomerPhone(normalizeSingaporePhone(event.target.value))}
+                placeholder="Phone number *"
                 type="tel"
+                inputMode="numeric"
+                pattern="[0-9]{8}"
+                maxLength={8}
                 className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
               />
             </div>
-            <input
-              value={customerAddress}
-              onChange={(event) => setCustomerAddress(event.target.value)}
-              placeholder="Address"
-              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-            />
+            <p className="text-sm text-surface-muted">Use a Singapore 8-digit phone number.</p>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                Email{" "}
+                <span className="font-normal normal-case tracking-normal text-surface-muted">
+                  (optional) — For Confirmation &amp; Receipt
+                </span>
+              </p>
+              <input
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder="Email address"
+                type="email"
+                className="min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+              />
+            </div>
+
+            <div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                Delivery / event address *
+              </p>
+              <PostalAddressInput onAddressChange={setCustomerAddress} required />
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Date of catering</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                  Date of catering *
+                </p>
                 <input
                   value={eventDate}
                   onChange={(event) => setEventDate(event.target.value)}
@@ -112,16 +154,34 @@ export function CateringEnquiryFlow() {
                 />
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Number of pax</p>
-                <input
-                  value={quantity}
-                  onChange={(event) => setQuantity(Number(event.target.value) || 0)}
-                  type="number"
-                  min={1}
-                  placeholder="10"
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                  Time slot *
+                </p>
+                <select
+                  value={eventSlot}
+                  onChange={(e) => setEventSlot(e.target.value)}
                   className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                />
+                >
+                  <option>9am – 11:59am</option>
+                  <option>12pm – 2:59pm</option>
+                  <option>3pm – 5:59pm</option>
+                  <option>6pm – 8:59pm</option>
+                  <option>9pm – 12am</option>
+                </select>
               </div>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                Number of pax *
+              </p>
+              <input
+                value={quantity}
+                onChange={(event) => setQuantity(Number(event.target.value) || 0)}
+                type="number"
+                min={1}
+                placeholder="10"
+                className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+              />
             </div>
           </div>
           <button
@@ -139,7 +199,9 @@ export function CateringEnquiryFlow() {
         <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 2 of 3</p>
           <h2 className="mt-2 font-display text-3xl text-primary">What interests you from the menu?</h2>
-          <p className="mt-3 text-sm leading-7 text-surface-muted">Tick all that apply. We will plan around your selections.</p>
+          <p className="mt-3 text-sm leading-7 text-surface-muted">
+            Tick all that apply. We will plan around your selections.
+          </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {menuSections.map((section) => (
               <button
@@ -196,9 +258,13 @@ export function CateringEnquiryFlow() {
 
       {step === 3 && (
         <div className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 3 of 3 — Optional</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">
+            Step 3 of 3 — Optional
+          </p>
           <h2 className="mt-2 font-display text-3xl text-primary">Any dietary restrictions?</h2>
-          <p className="mt-3 text-sm leading-7 text-surface-muted">Skip and submit directly if there are none. Tick all that apply.</p>
+          <p className="mt-3 text-sm leading-7 text-surface-muted">
+            Skip and submit directly if there are none. Tick all that apply.
+          </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {DIETARY_OPTIONS.map((item) => (
               <button
@@ -227,7 +293,10 @@ export function CateringEnquiryFlow() {
                 <span className="font-semibold text-primary">Phone:</span> {customerPhone}
               </p>
               <p>
-                <span className="font-semibold text-primary">Date:</span> {eventDate || "Not selected"}
+                <span className="font-semibold text-primary">Delivery address:</span> {customerAddress}
+              </p>
+              <p>
+                <span className="font-semibold text-primary">Date:</span> {eventDate || "Not selected"}{eventDate ? ` | ${eventSlot}` : ""}
               </p>
               <p>
                 <span className="font-semibold text-primary">Pax:</span> {quantity}
@@ -249,7 +318,7 @@ export function CateringEnquiryFlow() {
             </button>
             <button
               type="submit"
-              disabled={!customerName || !customerPhone || !customerAddress || !eventDate || quantity < 1}
+              disabled={!step1Valid}
               className="min-h-14 rounded-full bg-primary px-8 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               Send enquiry

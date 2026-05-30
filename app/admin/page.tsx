@@ -1,38 +1,133 @@
 import type { ReactNode } from "react";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { OrdersTable, EnquiriesTable } from "./admin-tables";
 import {
+  getSiteSettings,
   getStorefrontSnapshot,
   listAdminDeliveryRules,
   listAdminEnquiries,
-  listAdminConfirmations,
   listAdminOrders,
   listAdminProducts,
   listAdminSubscribers,
 } from "@/lib/chilli-data";
-import { listAnalyticsEvents } from "@/lib/analytics";
-import { listAuditEvents } from "@/lib/trace";
-import { getRecoverySnapshot } from "@/lib/recovery";
 
-const orderStatuses = ["new", "payment_pending", "reviewing", "confirmed", "paid", "fulfilled", "cancelled"];
-const enquiryStatuses = ["new", "reviewing", "quoted", "confirmed", "closed"];
+const orderStatuses = ["new", "prepared", "completed"];
+const enquiryStatuses = ["new", "prepared", "completed"];
+const completedTypes = ["all", "orders", "enquiries"] as const;
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-SG", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
+function normalizeOrderStatus(value: string) {
+  if (value === "fulfilled" || value === "completed") return "completed";
+  if (value === "prepared") return "prepared";
+  return "new";
 }
 
-function formatDateShort(value: string) {
-  return new Intl.DateTimeFormat("en-SG", {
-    dateStyle: "short",
-  }).format(new Date(value));
+function normalizeEnquiryStatus(value: string) {
+  if (value === "closed" || value === "completed") return "completed";
+  if (value === "quoted" || value === "confirmed" || value === "reviewing" || value === "prepared") return "prepared";
+  return "new";
+}
+
+function formatStatusLabel(value: string) {
+  if (value === "new") return "New";
+  if (value === "prepared") return "Prepared";
+  if (value === "completed") return "Completed / Delivered";
+  return value.replaceAll("_", " ");
+}
+
+function formatPaymentMode(value: string) {
+  if (value === "paylah") return "PayLah";
+  if (value === "apple_pay") return "Apple Pay";
+  if (value === "card" || value === "credit_card") return "Credit Card";
+  if (value === "intent-only") return "Order Intent";
+  return value.replaceAll("_", " ").replaceAll("-", " ");
+}
+
+function formatMoney(value: number) {
+  return new Intl.NumberFormat("en-SG", {
+    style: "currency",
+    currency: "SGD",
+    minimumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatDate(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-SG", { dateStyle: "short", timeStyle: "short" }).format(date);
+}
+
+function formatDateShort(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-SG", { dateStyle: "short" }).format(date);
+}
+
+function parseEnquiryPhone(message: string) {
+  const match = message.match(/Phone:\s*(\d{8})/i);
+  return match?.[1] ?? "—";
+}
+
+function buildCompletedOrderStats(orders: Awaited<ReturnType<typeof listAdminOrders>>) {
+  const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+  const monthMap = new Map<string, { label: string; sales: number; orders: number }>();
+
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date();
+    date.setMonth(date.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${date.getMonth()}`;
+    const label = new Intl.DateTimeFormat("en-SG", { month: "short" }).format(date);
+    monthMap.set(key, { label, sales: 0, orders: 0 });
+  }
+
+  let totalSales = 0;
+
+  for (const order of orders) {
+    const subtotal = order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    const total = subtotal + (order.deliveryFee ?? 0);
+    totalSales += total;
+
+    const createdAt = new Date(order.createdAt);
+    const key = `${createdAt.getFullYear()}-${createdAt.getMonth()}`;
+    const month = monthMap.get(key);
+    if (month) {
+      month.sales += total;
+      month.orders += 1;
+    }
+
+    for (const item of order.items) {
+      const name = item.productName ?? item.productSlug;
+      const current = productMap.get(name) ?? { name, quantity: 0, revenue: 0 };
+      current.quantity += item.quantity;
+      current.revenue += item.quantity * item.unitPrice;
+      productMap.set(name, current);
+    }
+  }
+
+  const productBreakdown = Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue);
+  const monthlyTrend = Array.from(monthMap.values());
+
+  return {
+    totalSales,
+    averageOrderValue: orders.length ? totalSales / orders.length : 0,
+    completedCount: orders.length,
+    topProduct: productBreakdown[0],
+    productBreakdown,
+    monthlyTrend,
+  };
 }
 
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string; inventory_error?: string }>;
+  searchParams?: Promise<{
+    error?: string;
+    inventory_error?: string;
+    settings_saved?: string;
+    section?: string;
+    completed_type?: string;
+  }>;
 }) {
   const params = (await searchParams) ?? {};
   const authenticated = await isAdminAuthenticated();
@@ -47,14 +142,7 @@ export default async function AdminPage({
             Log in to review orders, enquiries, and newsletter signups.
           </p>
           {params.error ? (
-            <p className="mt-4 rounded-[1.25rem] bg-[#f8e8e3] px-4 py-3 text-sm font-semibold text-primary">
-              Invalid admin password.
-            </p>
-          ) : null}
-          {params.inventory_error ? (
-            <p className="mt-4 rounded-[1.25rem] bg-[#f8e8e3] px-4 py-3 text-sm font-semibold text-primary">
-              Inventory update failed.
-            </p>
+            <p className="mt-4 rounded-[1.25rem] bg-[#f8e8e3] px-4 py-3 text-sm font-semibold text-primary">Invalid admin password.</p>
           ) : null}
           <form action="/api/admin/login" method="post" className="mt-8 grid gap-4 rounded-[1.75rem] bg-[#f5e3dc] p-6">
             <label className="grid gap-2">
@@ -71,32 +159,54 @@ export default async function AdminPage({
               Open admin review
             </button>
           </form>
-          <p className="mt-4 text-sm leading-6 text-surface-muted">
-            This route is local-first. Set `CHILLI_ADMIN_PASSWORD` in `.env.local` for a real password.
-          </p>
         </div>
       </div>
     );
   }
 
-  const [snapshot, orders, enquiries, subscribers, confirmations, analyticsEvents, products, deliveryRules, audits, recovery] = await Promise.all([
+  const [snapshot, orders, enquiries, subscribers, products, deliveryRules, siteSettings] = await Promise.all([
     getStorefrontSnapshot(),
     listAdminOrders(50),
     listAdminEnquiries(50),
-    listAdminSubscribers(10),
-    listAdminConfirmations(10),
-    listAnalyticsEvents(10),
+    listAdminSubscribers(20),
     listAdminProducts(10),
     listAdminDeliveryRules(10),
-    listAuditEvents(8),
-    Promise.resolve(getRecoverySnapshot()),
+    getSiteSettings(),
   ]);
-  const attentionOrders = orders.filter((order) => ["new", "reviewing", "payment_pending", "payment_failed"].includes(order.status));
-  const attentionEnquiries = enquiries.filter((enquiry) => ["new", "reviewing"].includes(enquiry.status));
+
+  const newOrders = orders.filter((order) => normalizeOrderStatus(order.status) === "new");
+  const newEnquiries = enquiries.filter((enquiry) => normalizeEnquiryStatus(enquiry.status) === "new");
+  const completedOrders = orders.filter((order) => normalizeOrderStatus(order.status) === "completed");
+  const completedEnquiries = enquiries.filter((enquiry) => normalizeEnquiryStatus(enquiry.status) === "completed");
+  const completedStats = buildCompletedOrderStats(completedOrders);
+  const serviceMix = Object.entries(
+    enquiries.reduce<Record<string, number>>((acc, enquiry) => {
+      const key = enquiry.serviceType;
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+
+  const section =
+    params.section === "orders" || params.section === "inventory" || params.section === "completed"
+      ? params.section
+      : "overview";
+  const completedType = completedTypes.includes((params.completed_type as (typeof completedTypes)[number]) ?? "all")
+    ? ((params.completed_type as (typeof completedTypes)[number]) ?? "all")
+    : "all";
+
+  const deliveryRule = deliveryRules.find((rule) => rule.method === "delivery");
+  const selfCollectionRule = deliveryRules.find((rule) => rule.method === "self-collection");
+  const pickupPrimaryName = siteSettings.pickup_primary_name || "Main pickup point";
+  const pickupPrimaryAddress = siteSettings.pickup_primary_address || "";
+  const pickupPrimaryTimes = siteSettings.pickup_primary_times || "";
+  const pickupSecondaryEnabled = siteSettings.pickup_secondary_enabled === "true";
+  const pickupSecondaryName = siteSettings.pickup_secondary_name || "";
+  const pickupSecondaryAddress = siteSettings.pickup_secondary_address || "";
+  const pickupSecondaryTimes = siteSettings.pickup_secondary_times || "";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Admin</p>
@@ -110,406 +220,408 @@ export default async function AdminPage({
         </form>
       </div>
 
-      {/* Summary metric cards */}
-      <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Database" value={snapshot.databaseConnected ? "Connected" : "Seed fallback"} detail="Real rows and status writes" />
-        <MetricCard label="Orders" value={String(snapshot.orderCount)} detail="Captured order intents" />
-        <MetricCard label="Enquiries" value={String(snapshot.enquiryCount)} detail="Catering and event leads" />
+      <section className="mt-6 flex flex-wrap gap-3">
+        <AdminFilterChip href="/admin" label="Overview" active={section === "overview"} />
+        <AdminFilterChip href="/admin?section=orders" label="Orders & Enquiries" active={section === "orders"} />
+        <AdminFilterChip href="/admin?section=inventory" label="Inventory & Delivery settings" active={section === "inventory"} />
+        <AdminFilterChip href="/admin?section=completed" label="Completed" active={section === "completed"} />
+      </section>
+
+      {params.inventory_error ? (
+        <p className="mt-6 rounded-[1.25rem] bg-[#f8e8e3] px-4 py-3 text-sm font-semibold text-primary">Inventory update failed.</p>
+      ) : null}
+      {params.settings_saved ? (
+        <p className="mt-6 rounded-[1.25rem] bg-[#eef5ed] px-4 py-3 text-sm font-semibold text-[#2f6b3d]">Settings saved.</p>
+      ) : null}
+
+      <section className="mt-8 grid gap-4 md:grid-cols-3">
+        <MetricCard label="New Orders" value={String(newOrders.length)} detail="Orders waiting for action" />
+        <MetricCard label="New Enquiries" value={String(newEnquiries.length)} detail="Enquiries waiting for action" />
         <MetricCard label="Subscribers" value={String(snapshot.subscriberCount)} detail="Newsletter signups" />
       </section>
 
-      <section className="mt-4 grid gap-4 xl:grid-cols-4">
-        <MetricCard
-          label="Needs attention"
-          value={String(attentionOrders.length + attentionEnquiries.length)}
-          detail={`${attentionOrders.length} orders · ${attentionEnquiries.length} enquiries`}
-        />
-        <MetricCard
-          label="Audit rows"
-          value={String(snapshot.auditCount)}
-          detail={snapshot.latestAudit ? `Latest: ${snapshot.latestAudit.eventType}` : "No recorded audit rows yet."}
-        />
-        <MetricCard
-          label="Confirmations"
-          value={String(snapshot.confirmationCount)}
-          detail={snapshot.latestConfirmation ? `Latest: ${snapshot.latestConfirmation.template}` : "No confirmation rows yet."}
-        />
-        <MetricCard
-          label="Payments pending"
-          value={String(orders.filter((order) => order.paymentStatus === "pending").length)}
-          detail="PayNow / PayLah orders waiting for reconciliation."
-        />
-      </section>
+      {section === "overview" ? (
+        <div className="mt-10 grid gap-6 xl:grid-cols-[1.35fr_0.95fr]">
+          <div className="grid gap-6">
+            <section className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Sales dashboard</p>
+              <h2 className="mt-2 font-display text-3xl text-primary">Completed orders snapshot</h2>
+              <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <DashboardStat title="Total sales" value={formatMoney(completedStats.totalSales)} detail={`${completedStats.completedCount} completed orders`} />
+                <DashboardStat title="Avg / order" value={formatMoney(completedStats.averageOrderValue)} detail="Average completed order value" />
+                <DashboardStat title="Top product" value={completedStats.topProduct?.name || "—"} detail={completedStats.topProduct ? `${completedStats.topProduct.quantity} jars sold` : "No completed sales yet"} />
+                <DashboardStat title="Completed enquiries" value={String(completedEnquiries.length)} detail="Finished catering and bento leads" />
+              </div>
+            </section>
 
-      {/* Enquiries Table */}
-      <section className="mt-10 rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Enquiries</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-primary">Bento &amp; Catering Enquiries</h2>
-            <p className="mt-1 text-sm text-surface-muted">Catering requests and event leads. Update status and save inline.</p>
-          </div>
-          <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">{enquiries.length}</span>
-        </div>
-        <div className="mt-6 overflow-x-auto">
-          {enquiries.length ? (
-            <table className="w-full min-w-[900px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[rgba(144,111,107,0.14)] text-left">
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Date</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Name</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Phone</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Email</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Event Date</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Guests</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Type</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Message</th>
-                  <th className="pb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enquiries.map((enquiry) => {
-                  const isNew = enquiry.status === "new";
+            <section className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Monthly trend</p>
+                  <h2 className="mt-2 font-display text-3xl text-primary">Orders and sales trend</h2>
+                </div>
+              </div>
+              <div className="mt-6 grid grid-cols-6 gap-3">
+                {completedStats.monthlyTrend.map((month) => {
+                  const maxSales = Math.max(...completedStats.monthlyTrend.map((entry) => entry.sales), 1);
+                  const height = `${Math.max((month.sales / maxSales) * 180, month.sales > 0 ? 24 : 8)}px`;
                   return (
-                    <tr
-                      key={enquiry.id}
-                      className={`border-b border-[rgba(144,111,107,0.10)] ${isNew ? "bg-orange-50" : ""}`}
-                    >
-                      <td className="py-3 pr-4 font-medium text-primary whitespace-nowrap">{formatDate(enquiry.createdAt)}</td>
-                      <td className="py-3 pr-4 font-semibold text-primary whitespace-nowrap">{enquiry.customerName}</td>
-                      <td className="py-3 pr-4 text-surface-muted whitespace-nowrap">{(enquiry as { customerPhone?: string }).customerPhone || "—"}</td>
-                      <td className="py-3 pr-4 text-surface-muted">{enquiry.customerEmail}</td>
-                      <td className="py-3 pr-4 text-surface-muted whitespace-nowrap">{enquiry.eventDate || "—"}</td>
-                      <td className="py-3 pr-4 text-surface-muted whitespace-nowrap">{enquiry.guestCount || "—"}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary">
-                          {enquiry.serviceType}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4 text-surface-muted max-w-[180px]">
-                        <span className="block truncate" title={enquiry.message || ""}>{enquiry.message || "—"}</span>
-                      </td>
-                      <td className="py-3">
-                        <form action={`/api/admin/enquiries/${enquiry.id}/status`} method="post" className="flex items-center gap-2">
-                          <select
-                            name="status"
-                            defaultValue={enquiry.status}
-                            className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-1.5 text-xs outline-none"
-                          >
-                            {enquiryStatuses.map((status) => (
-                              <option key={status} value={status}>
-                                {status}
-                              </option>
-                            ))}
-                          </select>
-                          <button type="submit" className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap">
-                            Save
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
+                    <div key={month.label} className="flex flex-col items-center gap-3">
+                      <div className="flex h-52 w-full items-end justify-center rounded-[1.5rem] bg-[#fcf4f1] px-3 py-4">
+                        <div className="w-full rounded-[1rem] bg-primary/85" style={{ height }} />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-semibold text-primary">{month.label}</p>
+                        <p className="text-xs text-surface-muted">{formatMoney(month.sales)}</p>
+                        <p className="text-xs text-surface-muted">{month.orders} orders</p>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          ) : (
-            <EmptyState label="No enquiries yet." />
-          )}
-        </div>
-      </section>
-
-      {/* Orders Table */}
-      <section className="mt-6 rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Orders</p>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-primary">Chilli Jar Orders</h2>
-            <p className="mt-1 text-sm text-surface-muted">Recent baskets and checkout intents from the storefront.</p>
+              </div>
+            </section>
           </div>
-          <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">{orders.length}</span>
-        </div>
-        <div className="mt-6 overflow-x-auto">
-          {orders.length ? (
-            <table className="w-full min-w-[1000px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[rgba(144,111,107,0.14)] text-left">
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Date</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Name</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Phone</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Email</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Items</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Total</th>
-                  <th className="pb-3 pr-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Payment</th>
-                  <th className="pb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => {
-                  const isNew = order.status === "new";
-                  const subtotal = order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-                  const total = subtotal + (order.deliveryFee ?? 0);
-                  const itemSummary = order.items
-                    .map((item) => `${item.productName ?? item.productSlug} ×${item.quantity}`)
-                    .join(", ");
-                  return (
-                    <tr
-                      key={order.id}
-                      className={`border-b border-[rgba(144,111,107,0.10)] ${isNew ? "bg-orange-50" : ""}`}
-                    >
-                      <td className="py-3 pr-4 font-medium text-primary whitespace-nowrap">{formatDate(order.createdAt)}</td>
-                      <td className="py-3 pr-4 font-semibold text-primary whitespace-nowrap">{order.customerName}</td>
-                      <td className="py-3 pr-4 text-surface-muted whitespace-nowrap">{order.customerPhone || "—"}</td>
-                      <td className="py-3 pr-4 text-surface-muted">{order.customerEmail}</td>
-                      <td className="py-3 pr-4 text-surface-muted max-w-[200px]">
-                        <span className="block truncate" title={itemSummary}>{itemSummary || "—"}</span>
-                      </td>
-                      <td className="py-3 pr-4 font-semibold text-primary whitespace-nowrap">SGD {total.toFixed(2)}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary">
-                          {order.paymentMode}
-                        </span>
-                        {order.paymentStatus ? (
-                          <span className="ml-1 text-xs text-surface-muted">{order.paymentStatus}</span>
-                        ) : null}
-                      </td>
-                      <td className="py-3">
-                        <form action={`/api/admin/orders/${order.id}/status`} method="post" className="flex items-center gap-2">
-                          <select
-                            name="status"
-                            defaultValue={order.status}
-                            className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-1.5 text-xs outline-none"
-                          >
-                            {orderStatuses.map((status) => (
-                              <option key={status} value={status}>
-                                {status}
-                              </option>
-                            ))}
-                          </select>
-                          <button type="submit" className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap">
-                            Save
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <EmptyState label="No orders yet." />
-          )}
-        </div>
-      </section>
 
-      {/* Secondary panels in 2-column grid */}
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        {/* Inventory */}
-        <AdminPanel title="Inventory" description="Stock levels and active flags for products." count={products.length}>
-          <div className="grid gap-3">
-            {products.map((product) => (
-              <article key={product.slug} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-6">
+            <AdminPanel title="Product breakdown" description="Revenue split across completed jar orders." count={completedStats.productBreakdown.length}>
+              <div className="space-y-4">
+                {completedStats.productBreakdown.length ? (
+                  completedStats.productBreakdown.map((product) => {
+                    const maxRevenue = Math.max(...completedStats.productBreakdown.map((entry) => entry.revenue), 1);
+                    const width = `${Math.max((product.revenue / maxRevenue) * 100, 12)}%`;
+                    return (
+                      <div key={product.name} className="space-y-2">
+                        <div className="flex items-center justify-between gap-4">
+                          <div>
+                            <p className="font-semibold text-primary">{product.name}</p>
+                            <p className="text-sm text-surface-muted">{product.quantity} jars sold</p>
+                          </div>
+                          <p className="font-semibold text-primary">{formatMoney(product.revenue)}</p>
+                        </div>
+                        <div className="h-3 rounded-full bg-[#fcf4f1]">
+                          <div className="h-3 rounded-full bg-primary/85" style={{ width }} />
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <EmptyState label="No completed order sales yet." />
+                )}
+              </div>
+            </AdminPanel>
+
+            <AdminPanel title="Enquiry mix" description="Which enquiries are coming in the most." count={serviceMix.length}>
+              <div className="space-y-4">
+                {serviceMix.length ? (
+                  serviceMix.map(([label, count]) => {
+                    const maxCount = Math.max(...serviceMix.map((entry) => entry[1]), 1);
+                    const width = `${Math.max((count / maxCount) * 100, 12)}%`;
+                    return (
+                      <div key={label} className="space-y-2">
+                        <div className="flex items-center justify-between gap-4">
+                          <p className="font-semibold text-primary">{label}</p>
+                          <p className="text-sm text-surface-muted">{count} enquiries</p>
+                        </div>
+                        <div className="h-3 rounded-full bg-[#fcf4f1]">
+                          <div className="h-3 rounded-full bg-secondary/80" style={{ width }} />
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <EmptyState label="No enquiries yet." />
+                )}
+              </div>
+            </AdminPanel>
+
+            <AdminPanel title="Subscribers" description="Latest newsletter signups." count={subscribers.length}>
+              <div className="grid gap-3">
+                {subscribers.map((subscriber) => (
+                  <article key={subscriber.id} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3">
+                    <p className="font-semibold text-primary">{subscriber.email}</p>
+                    <p className="text-sm text-surface-muted">{subscriber.name || "No name"} · {formatDate(subscriber.createdAt)}</p>
+                  </article>
+                ))}
+                {!subscribers.length ? <EmptyState label="No subscribers yet." /> : null}
+              </div>
+            </AdminPanel>
+          </div>
+        </div>
+      ) : null}
+
+      {section === "orders" ? (
+        <div className="mt-10 grid gap-6">
+          <RecordPanel title="Bento & Catering Enquiries" description="Filter by status or service type. Click 'View message' to read the full enquiry." count={enquiries.length}>
+            <EnquiriesTable enquiries={enquiries} redirectTo="/admin?section=orders" />
+          </RecordPanel>
+
+          <RecordPanel title="Chilli Jar Orders" description="Filter by status or payment mode. Key details are shown in bold." count={orders.length}>
+            <OrdersTable orders={orders} redirectTo="/admin?section=orders" />
+          </RecordPanel>
+        </div>
+      ) : null}
+
+      {section === "inventory" ? (
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          <AdminPanel title="Jars availability" description="Keep this simple. Turn a jar off if you want to stop taking orders." count={products.length}>
+            <div className="grid gap-3">
+              {products.map((product) => (
+                <article key={product.slug} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
+                      <p className="mt-1 font-semibold text-primary">{product.name}</p>
+                      <p className="mt-1 text-sm text-surface-muted">{product.slug}</p>
+                    </div>
+                  </div>
+                  <form action={`/api/admin/products/${product.slug}/inventory`} method="post" className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
+                    <input type="hidden" name="stock_quantity" value={product.stockQuantity} />
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Accepting orders</span>
+                      <select
+                        name="active"
+                        defaultValue={product.active ? "true" : "false"}
+                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                      >
+                        <option value="true">Accepting orders</option>
+                        <option value="false">Out of stock</option>
+                      </select>
+                    </label>
+                    <button type="submit" className="self-end rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
+                      Save
+                    </button>
+                  </form>
+                </article>
+              ))}
+              {!products.length ? <EmptyState label="No products found." /> : null}
+            </div>
+          </AdminPanel>
+
+          <div className="grid gap-6">
+            <AdminPanel title="Delivery settings" description="Set the minimum basket and delivery fee." count={deliveryRule ? 1 : 0}>
+              {deliveryRule ? (
+                <form action={`/api/admin/delivery-rules/${deliveryRule.slug}`} method="post" className="grid gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+                  <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
+                  <input type="hidden" name="active" value={deliveryRule.active ? "true" : "false"} />
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
-                    <p className="mt-1 font-semibold text-primary">{product.name}</p>
-                    <p className="mt-1 text-sm text-surface-muted">{product.slug}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Delivery</p>
+                    <p className="mt-1 font-semibold text-primary">{deliveryRule.title}</p>
+                    <p className="mt-1 text-sm text-surface-muted">{deliveryRule.description}</p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
-                      {product.available ? `${product.stockQuantity} in stock` : "Sold out"}
-                    </span>
-                    <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
-                      {product.featured ? "Featured" : "Catalog"}
-                    </span>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Minimum order</span>
+                      <input name="min_order" type="number" min={0} step="0.01" defaultValue={deliveryRule.minOrder} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Delivery fee</span>
+                      <input name="fee" type="number" min={0} step="0.01" defaultValue={deliveryRule.fee} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
                   </div>
-                </div>
-                <form action={`/api/admin/products/${product.slug}/inventory`} method="post" className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-                  <label className="grid gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Stock</span>
-                    <input
-                      name="stock_quantity"
-                      type="number"
-                      min={0}
-                      defaultValue={product.stockQuantity}
-                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                    />
-                  </label>
-                  <label className="grid gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Active</span>
-                    <select
-                      name="active"
-                      defaultValue={product.active ? "true" : "false"}
-                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                    >
-                      <option value="true">Active</option>
-                      <option value="false">Inactive</option>
-                    </select>
-                  </label>
-                  <button type="submit" className="self-end rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
-                    Save
-                  </button>
+                  <button type="submit" className="justify-self-start rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save delivery settings</button>
                 </form>
-              </article>
-            ))}
-            {!products.length ? <EmptyState label="No products found." /> : null}
-          </div>
-        </AdminPanel>
+              ) : (
+                <EmptyState label="No delivery rule found." />
+              )}
+            </AdminPanel>
 
-        {/* Subscribers */}
-        <AdminPanel title="Subscribers" description="Newsletter signups captured from the homepage." count={subscribers.length}>
-          <div className="grid gap-3">
-            {subscribers.map((subscriber) => (
-              <article key={subscriber.id} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3">
-                <p className="font-semibold text-primary">{subscriber.email}</p>
-                <p className="text-sm text-surface-muted">
-                  {subscriber.name || "No name"} · {subscriber.source} · {formatDate(subscriber.createdAt)}
-                </p>
-              </article>
-            ))}
-            {!subscribers.length ? <EmptyState label="No subscribers yet." /> : null}
-          </div>
-        </AdminPanel>
-
-        {/* Delivery rules */}
-        <AdminPanel title="Delivery rules" description="Delivery and self-collection fees used by checkout." count={deliveryRules.length}>
-          <div className="grid gap-3">
-            {deliveryRules.map((rule) => (
-              <article key={rule.slug} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{rule.method}</p>
-                    <p className="mt-1 font-semibold text-primary">{rule.title}</p>
-                    <p className="mt-1 text-sm text-surface-muted">{rule.description}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.22em] text-secondary">Minimum {rule.minOrder.toFixed(2)}</p>
+            <AdminPanel title="Self-collection" description="Set the pickup place and timing. Add a second collection point if needed." count={pickupSecondaryEnabled ? 2 : 1}>
+              <form action="/api/admin/settings" method="post" className="grid gap-4">
+                <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
+                <div className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Main pickup point</p>
+                  <div className="mt-4 grid gap-3">
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Location name</span>
+                      <input name="pickup_primary_name" defaultValue={pickupPrimaryName} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Address</span>
+                      <textarea name="pickup_primary_address" defaultValue={pickupPrimaryAddress} rows={3} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Collection times</span>
+                      <input name="pickup_primary_times" defaultValue={pickupPrimaryTimes} placeholder="Example: Mon-Sat, 2pm-6pm" className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
                   </div>
-                  <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
-                    {rule.active ? "Active" : "Inactive"}
-                  </span>
                 </div>
-                <form action={`/api/admin/delivery-rules/${rule.slug}`} method="post" className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-                  <label className="grid gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Fee</span>
-                    <input
-                      name="fee"
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      defaultValue={rule.fee}
-                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                    />
-                  </label>
-                  <label className="grid gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Active</span>
-                    <select
-                      name="active"
-                      defaultValue={rule.active ? "true" : "false"}
-                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                    >
-                      <option value="true">Active</option>
-                      <option value="false">Inactive</option>
-                    </select>
-                  </label>
-                  <button type="submit" className="self-end rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
-                    Save
-                  </button>
-                </form>
-              </article>
-            ))}
-            {!deliveryRules.length ? <EmptyState label="No delivery rules found." /> : null}
-          </div>
-        </AdminPanel>
 
-        {/* Confirmations */}
-        <AdminPanel title="Confirmations" description="Queued email confirmations for orders, enquiries, and subscriptions." count={confirmations.length}>
-          <div className="grid gap-3">
-            {confirmations.map((confirmation) => (
-              <article key={confirmation.id} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{confirmation.template}</p>
-                    <p className="mt-1 font-semibold text-primary">{confirmation.subject}</p>
-                    <p className="mt-1 text-sm text-surface-muted">{confirmation.recipientEmail}</p>
+                <div className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Second pickup point</span>
+                      <select name="pickup_secondary_enabled" defaultValue={pickupSecondaryEnabled ? "true" : "false"} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+                        <option value="false">Not in use</option>
+                        <option value="true">Use second pickup point</option>
+                      </select>
+                    </label>
+                    <div className="rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3 text-sm text-surface-muted">
+                      Use this if she wants customers to collect from your house or another backup location.
+                    </div>
                   </div>
-                  <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
-                    {confirmation.status}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-6 text-surface-muted">{confirmation.preview}</p>
-                <p className="mt-2 text-xs text-surface-muted">
-                  {confirmation.sourceKind} · {formatDate(confirmation.createdAt)}
-                </p>
-              </article>
-            ))}
-            {!confirmations.length ? <EmptyState label="No confirmation rows yet." /> : null}
-          </div>
-        </AdminPanel>
-
-        {/* Audit trail */}
-        <AdminPanel title="Audit trail" description="Trace events captured from orders, auth, and admin actions." count={audits.length}>
-          <div className="grid gap-3">
-            {audits.map((event) => (
-              <article key={event.id} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{event.source}</p>
-                    <p className="mt-1 font-semibold text-primary">{event.eventType}</p>
+                  <div className="mt-4 grid gap-3">
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Second location name</span>
+                      <input name="pickup_secondary_name" defaultValue={pickupSecondaryName} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Second address</span>
+                      <textarea name="pickup_secondary_address" defaultValue={pickupSecondaryAddress} rows={3} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
+                    <label className="grid gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Second collection times</span>
+                      <input name="pickup_secondary_times" defaultValue={pickupSecondaryTimes} placeholder="Example: Fri-Sun, 12pm-4pm" className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none" />
+                    </label>
                   </div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-secondary">{event.status}</p>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-surface-muted">{event.summary}</p>
-                <p className="mt-2 text-xs text-surface-muted">{formatDate(event.createdAt)}</p>
-              </article>
-            ))}
-            {!audits.length ? <EmptyState label="No audit events yet." /> : null}
-          </div>
-        </AdminPanel>
 
-        {/* Backups */}
-        <AdminPanel title="Backups" description="Local backup and restore state for the chilli database." count={recovery.hasBackups ? 1 : 0}>
-          <div className="grid gap-3">
-            {recovery.hasBackups && recovery.manifest ? (
-              <article className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Latest backup</p>
-                <p className="mt-1 font-semibold text-primary">{recovery.manifest.latest_backup}</p>
-                <p className="mt-1 text-sm text-surface-muted">
-                  {recovery.manifest.database} · {recovery.manifest.latest_backup_size.toLocaleString()} bytes
-                </p>
-                <p className="mt-1 text-xs uppercase tracking-[0.22em] text-secondary">{recovery.manifest.created_at}</p>
-                <p className="mt-2 text-sm text-surface-muted">Backup directory: {recovery.backupDir}</p>
-              </article>
-            ) : (
-              <EmptyState label="No backup manifest found yet. Run the backup script to create one." />
-            )}
-          </div>
-        </AdminPanel>
+                <div className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4 text-sm text-surface-muted">
+                  <p className="font-semibold text-primary">{selfCollectionRule?.title || "Self-collection"}</p>
+                  <p className="mt-1">{selfCollectionRule?.description || "Collect from the kitchen or agreed pickup point with no delivery fee."}</p>
+                </div>
 
-        {/* Latest activity */}
-        <AdminPanel title="Latest activity" description="Most recent rows by source." count={3}>
-          <div className="space-y-3 text-sm text-surface-muted">
-            {snapshot.latestOrder ? <ActivityRow label="Latest order" value={`${snapshot.latestOrder.customerName} · ${snapshot.latestOrder.status}`} /> : null}
-            {snapshot.latestEnquiry ? (
-              <ActivityRow label="Latest enquiry" value={`${snapshot.latestEnquiry.customerName} · ${snapshot.latestEnquiry.serviceType}`} />
+                <button type="submit" className="justify-self-start rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save self-collection settings</button>
+              </form>
+            </AdminPanel>
+          </div>
+        </div>
+      ) : null}
+
+      {section === "completed" ? (
+        <>
+          <section className="mt-10 flex flex-wrap items-center gap-3">
+            <AdminFilterChip href="/admin?section=completed&completed_type=all" label="All completed" active={completedType === "all"} />
+            <AdminFilterChip href="/admin?section=completed&completed_type=orders" label="Completed orders" active={completedType === "orders"} />
+            <AdminFilterChip href="/admin?section=completed&completed_type=enquiries" label="Completed enquiries" active={completedType === "enquiries"} />
+          </section>
+
+          <section className="mt-6 rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex flex-wrap gap-3 text-sm">
+              <DashboardBadge label="Completed orders" value={String(completedOrders.length)} />
+              <DashboardBadge label="Completed enquiries" value={String(completedEnquiries.length)} />
+              <DashboardBadge label="Completed order sales" value={formatMoney(completedStats.totalSales)} />
+            </div>
+          </section>
+
+          <div className="mt-6 grid gap-6">
+            {completedType !== "enquiries" ? (
+              <RecordPanel title="Completed jar orders" description="Finished orders and delivery history." count={completedOrders.length}>
+                <OrdersTable orders={completedOrders} redirectTo={`/admin?section=completed&completed_type=${completedType}`} />
+              </RecordPanel>
             ) : null}
-            {snapshot.latestSubscriber ? (
-              <ActivityRow label="Latest subscriber" value={`${snapshot.latestSubscriber.email} · ${snapshot.latestSubscriber.name || "No name"}`} />
+            {completedType !== "orders" ? (
+              <RecordPanel title="Completed enquiries" description="Enquiries that have already been completed." count={completedEnquiries.length}>
+                <EnquiriesTable enquiries={completedEnquiries} redirectTo={`/admin?section=completed&completed_type=${completedType}`} />
+              </RecordPanel>
             ) : null}
-            {!snapshot.latestOrder && !snapshot.latestEnquiry && !snapshot.latestSubscriber ? <EmptyState label="No recent activity yet." /> : null}
           </div>
-        </AdminPanel>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
-        {/* Storefront link */}
-        <div className="rounded-[2rem] bg-[#f5e3dc] p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Website</p>
-          <h2 className="mt-2 font-display text-3xl text-primary">Storefront link</h2>
-          <a
-            href="http://localhost:3001"
-            className="mt-4 inline-flex rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white"
-          >
-            Open site
-          </a>
+function OrderCard({
+  order,
+  redirectTo,
+}: {
+  order: Awaited<ReturnType<typeof listAdminOrders>>[number];
+  redirectTo: string;
+}) {
+  const normalizedStatus = normalizeOrderStatus(order.status);
+  const subtotal = order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  const total = subtotal + (order.deliveryFee ?? 0);
+
+  return (
+    <article className={`rounded-[1.5rem] border px-4 py-4 ${normalizedStatus === "new" ? "border-[#e5c7be] bg-[#fff8f4]" : "border-[rgba(144,111,107,0.14)] bg-white"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{formatDate(order.createdAt)}</p>
+          <h3 className="mt-1 text-xl font-black tracking-tight text-primary">{order.customerName}</h3>
+          <p className="mt-1 text-sm text-surface-muted">{order.customerPhone || "—"} · {order.customerEmail}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">{formatPaymentMode(order.paymentMode)}</span>
+          <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">{formatMoney(total)}</span>
         </div>
       </div>
-    </div>
+
+      <div className="mt-4 rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Items</p>
+        <ul className="mt-2 space-y-1 text-sm leading-6 text-surface-ink">
+          {order.items.map((item) => (
+            <li key={`${order.id}-${item.productSlug}`}>{item.productName ?? item.productSlug} ×{item.quantity}</li>
+          ))}
+        </ul>
+      </div>
+
+      <form action={`/api/admin/orders/${order.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
+        <input type="hidden" name="redirect_to" value={redirectTo} />
+        <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+          {orderStatuses.map((status) => (
+            <option key={status} value={status}>
+              {formatStatusLabel(status)}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+      </form>
+    </article>
+  );
+}
+
+function EnquiryCard({
+  enquiry,
+  redirectTo,
+}: {
+  enquiry: Awaited<ReturnType<typeof listAdminEnquiries>>[number];
+  redirectTo: string;
+}) {
+  const normalizedStatus = normalizeEnquiryStatus(enquiry.status);
+  return (
+    <article className={`rounded-[1.5rem] border px-4 py-4 ${normalizedStatus === "new" ? "border-[#e5c7be] bg-[#fff8f4]" : "border-[rgba(144,111,107,0.14)] bg-white"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{formatDate(enquiry.createdAt)}</p>
+          <h3 className="mt-1 text-xl font-black tracking-tight text-primary">{enquiry.customerName}</h3>
+          <p className="mt-1 text-sm text-surface-muted">{parseEnquiryPhone(enquiry.message)} · {enquiry.customerEmail}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">{enquiry.serviceType}</span>
+          <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">{enquiry.guestCount} pax</span>
+          <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">{formatDateShort(enquiry.eventDate)}</span>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Message</p>
+        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-surface-ink">{enquiry.message || "—"}</p>
+      </div>
+
+      <form action={`/api/admin/enquiries/${enquiry.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
+        <input type="hidden" name="redirect_to" value={redirectTo} />
+        <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+          {enquiryStatuses.map((status) => (
+            <option key={status} value={status}>
+              {formatStatusLabel(status)}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+      </form>
+    </article>
+  );
+}
+
+function AdminFilterChip({ href, label, active }: { href: string; label: string; active: boolean }) {
+  return (
+    <a
+      href={href}
+      className={`inline-flex rounded-full px-5 py-3 text-sm font-semibold transition ${active ? "bg-primary text-white" : "border border-[rgba(144,111,107,0.2)] bg-white text-primary"}`}
+    >
+      {label}
+    </a>
   );
 }
 
@@ -523,17 +635,21 @@ function MetricCard({ label, value, detail }: { label: string; value: string; de
   );
 }
 
-function AdminPanel({
-  title,
-  description,
-  count,
-  children,
-}: {
-  title: string;
-  description: string;
-  count: number;
-  children: ReactNode;
-}) {
+function DashboardStat({ title, value, detail }: { title: string; value: string; detail: string }) {
+  return (
+    <div className="rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.28em] text-secondary">{title}</p>
+      <p className="mt-2 text-3xl font-black tracking-tight text-primary">{value}</p>
+      <p className="mt-2 text-sm text-surface-muted">{detail}</p>
+    </div>
+  );
+}
+
+function DashboardBadge({ label, value }: { label: string; value: string }) {
+  return <span className="rounded-full bg-[#f6ebe8] px-4 py-2 font-semibold text-primary">{label}: {value}</span>;
+}
+
+function AdminPanel({ title, description, count, children }: { title: string; description: string; count: number; children: ReactNode }) {
   return (
     <section className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
       <div className="flex items-end justify-between gap-4">
@@ -548,12 +664,19 @@ function AdminPanel({
   );
 }
 
-function ActivityRow({ label, value }: { label: string; value: string }) {
+function RecordPanel({ title, description, count, children }: { title: string; description: string; count: number; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3">
-      <span className="font-semibold text-primary">{label}</span>
-      <span>{value}</span>
-    </div>
+    <section className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">{title.toLowerCase().includes("order") ? "Orders" : "Enquiries"}</p>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-primary">{title}</h2>
+          <p className="mt-1 text-sm text-surface-muted">{description}</p>
+        </div>
+        <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">{count}</span>
+      </div>
+      <div className="mt-6">{children}</div>
+    </section>
   );
 }
 

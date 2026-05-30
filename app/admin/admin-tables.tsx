@@ -1,0 +1,421 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
+
+const orderStatuses = ["new", "prepared", "completed"];
+const enquiryStatuses = ["new", "prepared", "completed"];
+
+function normalizeOrderStatus(value: string) {
+  if (value === "fulfilled" || value === "completed") return "completed";
+  if (value === "prepared") return "prepared";
+  return "new";
+}
+
+function normalizeEnquiryStatus(value: string) {
+  if (value === "closed" || value === "completed") return "completed";
+  if (value === "quoted" || value === "confirmed" || value === "reviewing" || value === "prepared") return "prepared";
+  return "new";
+}
+
+function formatStatusLabel(value: string) {
+  if (value === "new") return "New";
+  if (value === "prepared") return "Prepared";
+  if (value === "completed") return "Completed / Delivered";
+  return value.replaceAll("_", " ");
+}
+
+function formatPaymentMode(value: string) {
+  if (value === "paylah") return "PayLah";
+  if (value === "apple_pay") return "Apple Pay";
+  if (value === "card" || value === "credit_card") return "Credit Card";
+  if (value === "intent-only") return "Order Intent";
+  return value.replaceAll("_", " ").replaceAll("-", " ");
+}
+
+function formatMoney(value: number) {
+  return new Intl.NumberFormat("en-SG", {
+    style: "currency",
+    currency: "SGD",
+    minimumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatDate(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-SG", { dateStyle: "short", timeStyle: "short" }).format(date);
+}
+
+function formatDateShort(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-SG", { dateStyle: "short" }).format(date);
+}
+
+function parseEnquiryPhone(message: string) {
+  const match = message.match(/Phone:\s*(\d{8})/i);
+  return match?.[1] ?? "—";
+}
+
+function parseDeliveryAddress(message: string) {
+  const match = message.match(/(?:Delivery address|Address):\s*([^\n]+)/i);
+  return match?.[1]?.trim() ?? "—";
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-secondary">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs font-normal normal-case tracking-normal text-primary outline-none"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Th({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <th className={`border-b border-[rgba(144,111,107,0.15)] bg-[#f9ede8] px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.2em] text-secondary ${className}`}>
+      {children}
+    </th>
+  );
+}
+
+function Td({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <td className={`border-b border-[rgba(144,111,107,0.08)] px-3 py-3 align-top text-sm leading-5 text-primary ${className}`}>
+      {children}
+    </td>
+  );
+}
+
+export function OrdersTable({
+  orders,
+  redirectTo,
+}: {
+  orders: AdminOrderRecord[];
+  redirectTo: string;
+}) {
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
+
+  const paymentModes = useMemo(
+    () => Array.from(new Set(orders.map((o) => o.paymentMode))).sort(),
+    [orders],
+  );
+
+  const filtered = useMemo(
+    () =>
+      orders.filter((o) => {
+        if (statusFilter !== "all" && normalizeOrderStatus(o.status) !== statusFilter) return false;
+        if (paymentFilter !== "all" && o.paymentMode !== paymentFilter) return false;
+        return true;
+      }),
+    [orders, statusFilter, paymentFilter],
+  );
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <FilterSelect
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "new", label: "New" },
+            { value: "prepared", label: "Prepared" },
+            { value: "completed", label: "Completed" },
+          ]}
+        />
+        <FilterSelect
+          label="Payment"
+          value={paymentFilter}
+          onChange={setPaymentFilter}
+          options={[
+            { value: "all", label: "All payments" },
+            ...paymentModes.map((m) => ({ value: m, label: formatPaymentMode(m) })),
+          ]}
+        />
+        <span className="ml-auto text-xs text-surface-muted">
+          {filtered.length} of {orders.length} orders
+        </span>
+      </div>
+
+      <div className="overflow-x-auto rounded-[1.25rem] border border-[rgba(144,111,107,0.14)]">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr>
+              <Th>Ref #</Th>
+              <Th>Date</Th>
+              <Th>Name</Th>
+              <Th>Phone</Th>
+              <Th>Email</Th>
+              <Th>Payment</Th>
+              <Th>Amount</Th>
+              <Th>Items</Th>
+              <Th>Delivery</Th>
+              <Th>Status</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((order) => {
+              const normalizedStatus = normalizeOrderStatus(order.status);
+              const subtotal = order.items.reduce(
+                (sum, item) => sum + item.unitPrice * item.quantity,
+                0,
+              );
+              const total = subtotal + (order.deliveryFee ?? 0);
+              const isNew = normalizedStatus === "new";
+
+              return (
+                <tr key={order.id} className={isNew ? "bg-[#fff8f4]" : "bg-white hover:bg-[#fdf6f3]"}>
+                  <Td className="whitespace-nowrap font-mono text-xs font-semibold text-secondary">
+                    {order.orderNumber || "—"}
+                  </Td>
+                  <Td className="whitespace-nowrap text-xs text-surface-muted">
+                    {formatDate(order.createdAt)}
+                  </Td>
+                  <Td className="font-semibold">{order.customerName}</Td>
+                  <Td>
+                    <strong className="font-bold">{order.customerPhone || "—"}</strong>
+                  </Td>
+                  <Td className="text-xs text-surface-muted">{order.customerEmail}</Td>
+                  <Td>
+                    <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[11px] font-semibold text-secondary">
+                      {formatPaymentMode(order.paymentMode)}
+                    </span>
+                  </Td>
+                  <Td>
+                    <strong className="font-bold text-primary">{formatMoney(total)}</strong>
+                  </Td>
+                  <Td className="text-xs">
+                    {order.items.map((item) => (
+                      <div key={`${order.id}-${item.productSlug}`}>
+                        {item.productName ?? item.productSlug} ×{item.quantity}
+                      </div>
+                    ))}
+                  </Td>
+                  <Td className="text-xs">
+                    <strong className="font-semibold">
+                      {order.deliveryMethod === "delivery" ? "Delivery" : "Self-collection"}
+                    </strong>
+                    {order.notes ? (
+                      <div className="mt-0.5 text-surface-muted">{order.notes}</div>
+                    ) : null}
+                  </Td>
+                  <Td>
+                    <form
+                      action={`/api/admin/orders/${order.id}/status`}
+                      method="post"
+                      className="flex items-center gap-2"
+                    >
+                      <input type="hidden" name="redirect_to" value={redirectTo} />
+                      <select
+                        name="status"
+                        defaultValue={normalizedStatus}
+                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+                      >
+                        {orderStatuses.map((s) => (
+                          <option key={s} value={s}>
+                            {formatStatusLabel(s)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="submit"
+                        className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        Save
+                      </button>
+                    </form>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {filtered.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-surface-muted">
+            No orders match the current filters.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function EnquiriesTable({
+  enquiries,
+  redirectTo,
+}: {
+  enquiries: AdminEnquiryRecord[];
+  redirectTo: string;
+}) {
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [serviceFilter, setServiceFilter] = useState("all");
+
+  const serviceTypes = useMemo(
+    () => Array.from(new Set(enquiries.map((e) => e.serviceType))).sort(),
+    [enquiries],
+  );
+
+  const filtered = useMemo(
+    () =>
+      enquiries.filter((e) => {
+        if (statusFilter !== "all" && normalizeEnquiryStatus(e.status) !== statusFilter)
+          return false;
+        if (serviceFilter !== "all" && e.serviceType !== serviceFilter) return false;
+        return true;
+      }),
+    [enquiries, statusFilter, serviceFilter],
+  );
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <FilterSelect
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "new", label: "New" },
+            { value: "prepared", label: "Prepared" },
+            { value: "completed", label: "Completed" },
+          ]}
+        />
+        <FilterSelect
+          label="Service"
+          value={serviceFilter}
+          onChange={setServiceFilter}
+          options={[
+            { value: "all", label: "All services" },
+            ...serviceTypes.map((s) => ({ value: s, label: s })),
+          ]}
+        />
+        <span className="ml-auto text-xs text-surface-muted">
+          {filtered.length} of {enquiries.length} enquiries
+        </span>
+      </div>
+
+      <div className="overflow-x-auto rounded-[1.25rem] border border-[rgba(144,111,107,0.14)]">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr>
+              <Th>Ref #</Th>
+              <Th>Date</Th>
+              <Th>Name</Th>
+              <Th>Phone</Th>
+              <Th>Email</Th>
+              <Th>Service</Th>
+              <Th>Pax</Th>
+              <Th>Delivery Date</Th>
+              <Th>Address</Th>
+              <Th>Message</Th>
+              <Th>Status</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((enquiry) => {
+              const normalizedStatus = normalizeEnquiryStatus(enquiry.status);
+              const isNew = normalizedStatus === "new";
+              const phone = parseEnquiryPhone(enquiry.message);
+              const address = parseDeliveryAddress(enquiry.message);
+
+              return (
+                <tr key={enquiry.id} className={isNew ? "bg-[#fff8f4]" : "bg-white hover:bg-[#fdf6f3]"}>
+                  <Td className="whitespace-nowrap font-mono text-xs font-semibold text-secondary">
+                    {enquiry.enquiryNumber || "—"}
+                  </Td>
+                  <Td className="whitespace-nowrap text-xs text-surface-muted">
+                    {formatDate(enquiry.createdAt)}
+                  </Td>
+                  <Td className="font-semibold">{enquiry.customerName}</Td>
+                  <Td>
+                    <strong className="font-bold">{phone}</strong>
+                  </Td>
+                  <Td className="text-xs text-surface-muted">{enquiry.customerEmail}</Td>
+                  <Td>
+                    <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[11px] font-semibold text-secondary">
+                      {enquiry.serviceType}
+                    </span>
+                  </Td>
+                  <Td>
+                    <strong className="font-bold">{enquiry.guestCount} pax</strong>
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    <strong className="font-bold">{formatDateShort(enquiry.eventDate)}</strong>
+                  </Td>
+                  <Td className="text-xs">
+                    <strong className="font-semibold">{address}</strong>
+                  </Td>
+                  <Td className="max-w-[220px] text-xs text-surface-muted">
+                    <details>
+                      <summary className="cursor-pointer list-none text-primary underline decoration-dotted">
+                        View message
+                      </summary>
+                      <p className="mt-2 whitespace-pre-line leading-5">{enquiry.message || "—"}</p>
+                    </details>
+                  </Td>
+                  <Td>
+                    <form
+                      action={`/api/admin/enquiries/${enquiry.id}/status`}
+                      method="post"
+                      className="flex items-center gap-2"
+                    >
+                      <input type="hidden" name="redirect_to" value={redirectTo} />
+                      <select
+                        name="status"
+                        defaultValue={normalizedStatus}
+                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+                      >
+                        {enquiryStatuses.map((s) => (
+                          <option key={s} value={s}>
+                            {formatStatusLabel(s)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="submit"
+                        className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        Save
+                      </button>
+                    </form>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {filtered.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-surface-muted">
+            No enquiries match the current filters.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

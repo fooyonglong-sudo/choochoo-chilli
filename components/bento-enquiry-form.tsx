@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { festiveBentoSets } from "@/lib/menu";
+import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
+import { PostalAddressInput } from "@/components/postal-address-input";
 
 const DIETARY_OPTIONS = [
   "No Seafood",
@@ -18,32 +20,46 @@ export function BentoEnquiryForm() {
   const [step, setStep] = useState<1 | 2>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliverySlot, setDeliverySlot] = useState("9am – 11:59am");
   const [selectedSet, setSelectedSet] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [dietaryRestrictions, setDietaryRestrictions] = useState<string[]>([]);
 
   const syntheticEmail = `${customerPhone.replace(/\D+/g, "") || "lead"}@choochoochilli.local`;
+  const submittedEmail = customerEmail.trim() || syntheticEmail;
 
   const compiledMessage = [
+    `Phone: ${customerPhone || "Not specified"}`,
     `Bento set: ${selectedSet || "Not selected"}`,
     `Quantity: ${quantity}`,
     `Delivery address: ${customerAddress || "Not specified"}`,
-    `Delivery date: ${deliveryDate || "Not specified"}`,
+    `Delivery date: ${deliveryDate || "Not specified"} | Slot: ${deliverySlot}`,
     `Dietary restrictions: ${dietaryRestrictions.length ? dietaryRestrictions.join(", ") : "None"}`,
   ].join("\n");
 
-  const step1Valid = Boolean(customerName && customerPhone && customerAddress && deliveryDate && selectedSet && quantity >= 1);
+  const step1Valid = Boolean(
+    customerName &&
+      isValidSingaporePhone(customerPhone) &&
+      customerAddress &&
+      deliveryDate &&
+      selectedSet &&
+      quantity >= 1,
+  );
 
   function toggleDietary(item: string) {
-    setDietaryRestrictions((prev) => (prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]));
+    setDietaryRestrictions((prev) =>
+      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item],
+    );
   }
 
   return (
     <form action="/api/enquiries" method="post" className="mt-8">
       <input type="hidden" name="customer_name" value={customerName} />
-      <input type="hidden" name="customer_email" value={syntheticEmail} />
+      <input type="hidden" name="customer_email" value={submittedEmail} />
+      <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="event_date" value={deliveryDate} />
       <input type="hidden" name="guest_count" value={String(quantity)} />
       <input type="hidden" name="service_type" value="Bento Delivery" />
@@ -55,7 +71,11 @@ export function BentoEnquiryForm() {
           <div
             key={s}
             className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
-              step === s ? "bg-primary text-white" : step > s ? "bg-[#d9b8af] text-white" : "bg-[#f0e2de] text-surface-muted"
+              step === s
+                ? "bg-primary text-white"
+                : step > s
+                  ? "bg-[#d9b8af] text-white"
+                  : "bg-[#f0e2de] text-surface-muted"
             }`}
           >
             {s}
@@ -84,15 +104,12 @@ export function BentoEnquiryForm() {
                       : "border-[rgba(144,111,107,0.14)] bg-white",
                   ].join(" ")}
                 >
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="font-semibold text-primary">{set.title}</p>
-                      <p className="mt-1 text-xs text-surface-muted">
-                        {set.items.slice(0, 2).join(", ")}
-                        {set.items.length > 2 ? "…" : ""}
-                      </p>
+                      <p className="mt-1 text-xs leading-5 text-surface-muted">{set.items.join(", ")}</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
                       {set.price}
                     </span>
                   </div>
@@ -109,26 +126,50 @@ export function BentoEnquiryForm() {
                 <input
                   value={customerName}
                   onChange={(event) => setCustomerName(event.target.value)}
-                  placeholder="Your name"
+                  placeholder="Your name *"
                   className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
                 />
                 <input
                   value={customerPhone}
-                  onChange={(event) => setCustomerPhone(event.target.value)}
-                  placeholder="Phone number"
+                  onChange={(event) => setCustomerPhone(normalizeSingaporePhone(event.target.value))}
+                  placeholder="Phone number *"
                   type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{8}"
+                  maxLength={8}
                   className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
                 />
               </div>
-              <input
-                value={customerAddress}
-                onChange={(event) => setCustomerAddress(event.target.value)}
-                placeholder="Delivery address"
-                className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-              />
+              <p className="text-sm text-surface-muted">Use a Singapore 8-digit phone number.</p>
+
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                  Email{" "}
+                  <span className="font-normal normal-case tracking-normal text-surface-muted">
+                    (optional) — For Confirmation &amp; Receipt
+                  </span>
+                </p>
+                <input
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Email address"
+                  type="email"
+                  className="min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                />
+              </div>
+
+              <div>
+                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                  Delivery address *
+                </p>
+                <PostalAddressInput onAddressChange={setCustomerAddress} required />
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Delivery date</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                    Delivery date *
+                  </p>
                   <input
                     value={deliveryDate}
                     onChange={(event) => setDeliveryDate(event.target.value)}
@@ -137,16 +178,34 @@ export function BentoEnquiryForm() {
                   />
                 </div>
                 <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Quantity</p>
-                  <input
-                    value={quantity}
-                    onChange={(event) => setQuantity(Number(event.target.value) || 0)}
-                    type="number"
-                    min={1}
-                    placeholder="1"
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                    Time slot *
+                  </p>
+                  <select
+                    value={deliverySlot}
+                    onChange={(e) => setDeliverySlot(e.target.value)}
                     className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                  />
+                  >
+                    <option>9am – 11:59am</option>
+                    <option>12pm – 2:59pm</option>
+                    <option>3pm – 5:59pm</option>
+                    <option>6pm – 8:59pm</option>
+                    <option>9pm – 12am</option>
+                  </select>
                 </div>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
+                  Quantity *
+                </p>
+                <input
+                  value={quantity}
+                  onChange={(event) => setQuantity(Number(event.target.value) || 0)}
+                  type="number"
+                  min={1}
+                  placeholder="1"
+                  className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                />
               </div>
             </div>
             <button
@@ -196,7 +255,11 @@ export function BentoEnquiryForm() {
                 <span className="font-semibold text-primary">Quantity:</span> {quantity}
               </p>
               <p>
-                <span className="font-semibold text-primary">Delivery date:</span> {deliveryDate || "Not selected"}
+                <span className="font-semibold text-primary">Delivery address:</span> {customerAddress}
+              </p>
+              <p>
+                <span className="font-semibold text-primary">Delivery date:</span>{" "}
+                {deliveryDate || "Not selected"}
               </p>
               <p>
                 <span className="font-semibold text-primary">Phone:</span> {customerPhone}
@@ -214,6 +277,7 @@ export function BentoEnquiryForm() {
             </button>
             <button
               type="submit"
+              disabled={!step1Valid}
               className="min-h-14 rounded-full bg-primary px-8 text-base font-semibold text-white"
             >
               Send enquiry
