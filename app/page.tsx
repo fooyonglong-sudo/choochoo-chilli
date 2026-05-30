@@ -92,7 +92,7 @@ const foodGallery = [
 export default async function HomePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-      <section className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+      <section className="max-w-5xl">
         <div className="space-y-8">
           <div className="space-y-4">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">❤️ Our Story</p>
@@ -133,45 +133,6 @@ export default async function HomePage() {
                 <p className="mt-2 text-sm leading-6 text-surface-muted">{trait.body}</p>
               </article>
             ))}
-          </div>
-        </div>
-
-        <div className="rounded-[2.5rem] bg-gradient-to-br from-[#f8dbc9] via-[#f7a77d] to-[#8b1b10] p-5 shadow-glow sm:p-6">
-          <div className="rounded-[2rem] bg-[#2d1f1a] p-5 text-white sm:p-6">
-            <div className="flex items-center justify-between gap-3 text-[11px] uppercase tracking-[0.32em] text-white/55">
-              <span>Featured launch collection</span>
-              <span>Live</span>
-            </div>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <article className="rounded-[1.5rem] bg-white/10 p-4">
-                <div className="overflow-hidden rounded-[1.25rem] bg-[#fff7f2]">
-                  <img
-                    src="/menu/sambal-chilli.jpeg"
-                    alt="Sambal Chilli jars"
-                    loading="lazy"
-                    decoding="async"
-                    className="h-56 w-full object-contain p-3"
-                  />
-                </div>
-                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/55">Home Made Chilli</p>
-                <h2 className="mt-2 text-2xl font-black">Small & large jars</h2>
-                <p className="mt-2 text-sm leading-6 text-white/75">Belacan, Sambal, and HaeBeeHiam with small and large prices.</p>
-              </article>
-              <article className="rounded-[1.5rem] bg-white/10 p-4">
-                <div className="overflow-hidden rounded-[1.25rem] bg-[#fff7f2]">
-                  <img
-                    src="/menu/thai-spicy-chilli.jpeg"
-                    alt="Thai Spicy Chilli jars"
-                    loading="lazy"
-                    decoding="async"
-                    className="h-56 w-full object-contain p-3"
-                  />
-                </div>
-                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/55">Thai Spicy Chilli</p>
-                <h2 className="mt-2 text-2xl font-black">Small jar only</h2>
-                <p className="mt-2 text-sm leading-6 text-white/75">Thai Spicy Chilli Dipping Sauce, 120g small jar.</p>
-              </article>
-            </div>
           </div>
         </div>
       </section>

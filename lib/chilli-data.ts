@@ -23,6 +23,9 @@ type ProductRow = {
   sort_order?: number;
 };
 
+const legacyProductSlugs = ["sambal-chilli", "belachan-chilli", "hae-bee-hiam", "thai-chilli", "thai-spicy-chilli-big"];
+let catalogSyncPromise: Promise<void> | null = null;
+
 type CateringOfferRow = {
   title: string;
   description: string;
@@ -292,6 +295,85 @@ async function readRowsOrNull<T extends { [key: string]: unknown }>(text: string
   }
 }
 
+async function syncChilliJarCatalog() {
+  if (!hasDatabaseUrl()) return;
+
+  if (!catalogSyncPromise) {
+    catalogSyncPromise = (async () => {
+      for (const [index, product] of seedProducts.entries()) {
+        await query(
+          `insert into products (
+             slug, name, price, heat, badge, description,
+             notes, ingredients, palette, image_url,
+             featured, collection, stock_quantity, active, sort_order
+           )
+           values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13, true, $14)
+           on conflict (slug) do update
+             set name = excluded.name,
+                 heat = excluded.heat,
+                 badge = excluded.badge,
+                 description = excluded.description,
+                 notes = excluded.notes,
+                 ingredients = excluded.ingredients,
+                 palette = excluded.palette,
+                 image_url = excluded.image_url,
+                 featured = excluded.featured,
+                 collection = excluded.collection,
+                 sort_order = excluded.sort_order,
+                 updated_at = now()`,
+          [
+            product.slug,
+            product.name,
+            product.price,
+            product.heat,
+            product.badge,
+            product.description,
+            JSON.stringify(product.notes),
+            JSON.stringify(product.ingredients),
+            product.palette,
+            product.image ?? "",
+            product.featured,
+            product.collection,
+            product.stockQuantity,
+            (index + 1) * 10,
+          ],
+        );
+      }
+
+      await query(
+        `update products
+         set active = false,
+             updated_at = now()
+         where slug = any($1::text[])`,
+        [legacyProductSlugs],
+      );
+    })().catch((error) => {
+      catalogSyncPromise = null;
+      throw error;
+    });
+  }
+
+  await catalogSyncPromise;
+}
+
+async function syncChilliJarCatalogOrContinue() {
+  try {
+    await syncChilliJarCatalog();
+  } catch (error) {
+    try {
+      await traceAndNotify({
+        eventType: "catalog_sync_failed",
+        source: "storefront",
+        status: "error",
+        summary: "Unable to sync chilli jar catalog",
+        payload: { message: error instanceof Error ? error.message : "Unknown catalog sync error" },
+      });
+    } catch {
+      // Catalog sync should not block the storefront fallback path.
+    }
+  }
+}
+
 function toProduct(row: ProductRow): Product {
   const stockQuantity = Number(row.stock_quantity ?? 0);
   return {
@@ -523,6 +605,8 @@ async function queueConfirmationRecord(input: {
 }
 
 export async function getProducts(): Promise<Product[]> {
+  await syncChilliJarCatalogOrContinue();
+
   const rows = await readRowsOrNull<ProductRow>(
     `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
      from products
@@ -538,6 +622,8 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function getFeaturedProducts(limit = 3): Promise<Product[]> {
+  await syncChilliJarCatalogOrContinue();
+
   const rows = await readRowsOrNull<ProductRow>(
     `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
      from products
@@ -555,6 +641,8 @@ export async function getFeaturedProducts(limit = 3): Promise<Product[]> {
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
+  await syncChilliJarCatalogOrContinue();
+
   const rows = await readRowsOrNull<ProductRow>(
     `select slug, name, price, heat, badge, description, notes, ingredients, palette, image_url, featured, collection, stock_quantity
      from products
@@ -1218,6 +1306,8 @@ export async function updateEnquiryStatus(enquiryId: string, status: string) {
 }
 
 export async function listAdminProducts(limit = 20): Promise<AdminProductRecord[]> {
+  await syncChilliJarCatalogOrContinue();
+
   const rows = await query<
     ProductRow & {
       updated_at: string;
