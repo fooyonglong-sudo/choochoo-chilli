@@ -5,14 +5,8 @@ import { updateOrderStatus } from "@/lib/chilli-data";
 
 const allowedStatuses = new Set([
   "new",
-  "payment_pending",
-  "reviewing",
-  "confirmed",
-  "paid",
-  "payment_failed",
-  "in-progress",
-  "fulfilled",
-  "cancelled",
+  "prepared",
+  "completed",
 ]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const form = await request.formData();
   const status = String(form.get("status") ?? "").trim();
+  const redirectTo = String(form.get("redirect_to") ?? "/admin").trim() || "/admin";
 
   if (!allowedStatuses.has(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
@@ -43,5 +38,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
   }
 
-  return NextResponse.redirect(new URL("/admin", request.url), 303);
+  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
 }

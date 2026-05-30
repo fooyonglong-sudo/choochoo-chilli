@@ -8,9 +8,13 @@ export async function POST(request: Request) {
   }
 
   const formData = await request.formData();
+  const redirectTo = String(formData.get("redirect_to") ?? "/admin").trim() || "/admin";
   const updates: Array<[string, string]> = [];
 
   for (const [key, value] of formData.entries()) {
+    if (key === "redirect_to") {
+      continue;
+    }
     updates.push([key, value.toString()]);
   }
 
@@ -23,5 +27,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL("/admin", request.url));
+  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
 }

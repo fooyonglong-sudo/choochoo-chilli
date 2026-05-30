@@ -12,9 +12,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const form = await request.formData();
   const stockQuantity = Number(form.get("stock_quantity") ?? NaN);
   const active = String(form.get("active") ?? "true").trim() === "true";
+  const redirectTo = String(form.get("redirect_to") ?? "/admin").trim() || "/admin";
 
   if (!Number.isFinite(stockQuantity) || stockQuantity < 0) {
-    const redirectUrl = new URL("/admin", request.url);
+    const redirectUrl = new URL(redirectTo, request.url);
     redirectUrl.searchParams.set("inventory_error", "1");
     return NextResponse.redirect(redirectUrl, 303);
   }
@@ -34,5 +35,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     );
   }
 
-  return NextResponse.redirect(new URL("/admin", request.url), 303);
+  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
 }

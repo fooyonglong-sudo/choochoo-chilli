@@ -1,6 +1,6 @@
 import { getProducts } from "@/lib/chilli-data";
 import { getCheckoutPlan } from "@/lib/checkout";
-import { getDeliveryRules } from "@/lib/chilli-data";
+import { getDeliveryRules, getSiteSettings } from "@/lib/chilli-data";
 
 export const dynamic = "force-dynamic";
 import { CartCheckoutFlow } from "@/components/cart-checkout-flow";
@@ -10,7 +10,7 @@ export default async function CartPage({
 }: {
   searchParams?: Promise<{ add?: string | string[] }>;
 }) {
-  const [products, deliveryRules] = await Promise.all([getProducts(), getDeliveryRules()]);
+  const [products, deliveryRules, siteSettings] = await Promise.all([getProducts(), getDeliveryRules(), getSiteSettings()]);
   const checkoutPlan = getCheckoutPlan();
   const params = (await searchParams) ?? {};
   const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
@@ -33,7 +33,7 @@ export default async function CartPage({
         <div className="mt-2 text-2xl font-black tracking-tight text-primary">{checkoutPlan.label}</div>
         <p className="mt-2 text-sm leading-6 text-surface-muted">{checkoutPlan.summary}</p>
       </div>
-      <CartCheckoutFlow products={products} deliveryRules={deliveryRules} initialItems={initialItems} />
+      <CartCheckoutFlow products={products} deliveryRules={deliveryRules} initialItems={initialItems} siteSettings={siteSettings} />
     </div>
   );
 }

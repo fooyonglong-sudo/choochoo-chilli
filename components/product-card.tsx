@@ -35,7 +35,7 @@ export function ProductCard({ product }: { product: Product }) {
             <p className="text-[10px] uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
             <p className="mt-2 text-sm leading-6 text-surface-muted">{product.description}</p>
             <p className="mt-3 text-xs font-semibold uppercase tracking-[0.24em] text-secondary">
-              {soldOut ? "Currently unavailable" : `${product.stockQuantity} in stock`}
+              {soldOut ? "Currently unavailable" : "Available for order"}
             </p>
           </div>
           <p className="text-lg font-bold text-secondary">${product.price.toFixed(2)}</p>
