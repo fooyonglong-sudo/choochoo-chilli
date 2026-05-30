@@ -1303,11 +1303,15 @@ export async function updateProductInventory(productSlug: string, stockQuantity:
 }
 
 export async function getSiteSettings(): Promise<Record<string, string>> {
-  const rows = await query<{ key: string; value: string }>(
-    "SELECT key, value FROM site_settings ORDER BY key"
-  );
-  if (!rows) return {};
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  try {
+    const rows = await query<{ key: string; value: string }>(
+      "SELECT key, value FROM site_settings ORDER BY key"
+    );
+    if (!rows) return {};
+    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  } catch {
+    return {};
+  }
 }
 
 export async function listChangeRequests(limit = 20) {
