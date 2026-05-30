@@ -10,6 +10,7 @@ import {
   listAdminProducts,
   listAdminSubscribers,
 } from "@/lib/chilli-data";
+import { festiveBentoSets } from "@/lib/menu";
 
 const orderStatuses = ["new", "prepared", "completed"];
 const enquiryStatuses = ["new", "prepared", "completed"];
@@ -374,23 +375,36 @@ export default async function AdminPage({
                       <p className="mt-1 text-sm text-surface-muted">{product.slug}</p>
                     </div>
                   </div>
-                  <form action={`/api/admin/products/${product.slug}/inventory`} method="post" className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <form action={`/api/admin/products/${product.slug}/inventory`} method="post" className="mt-4 grid gap-3">
                     <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
                     <input type="hidden" name="stock_quantity" value={product.stockQuantity} />
-                    <label className="grid gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Accepting orders</span>
-                      <select
-                        name="active"
-                        defaultValue={product.active ? "true" : "false"}
-                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                      >
-                        <option value="true">Accepting orders</option>
-                        <option value="false">Out of stock</option>
-                      </select>
-                    </label>
-                    <button type="submit" className="self-end rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
-                      Save
-                    </button>
+                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                      <label className="grid gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Price (SGD)</span>
+                        <input
+                          name="price"
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          defaultValue={product.price}
+                          className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                        />
+                      </label>
+                      <label className="grid gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Accepting orders</span>
+                        <select
+                          name="active"
+                          defaultValue={product.active ? "true" : "false"}
+                          className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                        >
+                          <option value="true">Accepting orders</option>
+                          <option value="false">Out of stock</option>
+                        </select>
+                      </label>
+                      <button type="submit" className="self-end rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
+                        Save
+                      </button>
+                    </div>
                   </form>
                 </article>
               ))}
@@ -399,6 +413,26 @@ export default async function AdminPage({
           </AdminPanel>
 
           <div className="grid gap-6">
+            <AdminPanel title="Bento set prices" description="Change the price shown on the bento order form. Format: $13.50" count={festiveBentoSets.length}>
+              <form action="/api/admin/settings" method="post" className="grid gap-3">
+                <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
+                {festiveBentoSets.map((set) => (
+                  <label key={set.slug} className="grid gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{set.title}</span>
+                    <input
+                      name={`bento_price_${set.slug}`}
+                      defaultValue={siteSettings[`bento_price_${set.slug}`] ?? set.price}
+                      placeholder={set.price}
+                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                    />
+                  </label>
+                ))}
+                <button type="submit" className="justify-self-start rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
+                  Save bento prices
+                </button>
+              </form>
+            </AdminPanel>
+
             <AdminPanel title="Delivery settings" description="Set the minimum basket and delivery fee." count={deliveryRule ? 1 : 0}>
               {deliveryRule ? (
                 <form action={`/api/admin/delivery-rules/${deliveryRule.slug}`} method="post" className="grid gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">

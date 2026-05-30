@@ -1,7 +1,17 @@
 import { festiveBentoSets } from "@/lib/menu";
 import { BentoEnquiryForm } from "@/components/bento-enquiry-form";
+import { getSiteSettings } from "@/lib/chilli-data";
 
-export default function MenuPage() {
+export default async function MenuPage() {
+  const settings = await getSiteSettings();
+
+  const bentoPrices = Object.fromEntries(
+    festiveBentoSets.map((set) => [
+      set.slug,
+      settings[`bento_price_${set.slug}`] ?? set.price,
+    ]),
+  );
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <section>
@@ -27,13 +37,19 @@ export default function MenuPage() {
             {festiveBentoSets.map((set) => (
               <article key={set.slug} className="overflow-hidden rounded-[1.75rem] border border-[rgba(144,111,107,0.12)]">
                 <div className="bg-[#fff8f4] p-4">
-                  <img src={set.image} alt={set.title} loading="lazy" decoding="async" className="h-72 w-full object-contain" />
+                  {set.image ? (
+                    <img src={set.image} alt={set.title} loading="lazy" decoding="async" className="h-72 w-full object-contain" />
+                  ) : (
+                    <div className="flex h-72 items-center justify-center rounded-[1.25rem] bg-gradient-to-br from-[#f6ebe8] to-[#ffd6c9]">
+                      <p className="text-center font-display text-2xl text-primary">Your pick</p>
+                    </div>
+                  )}
                 </div>
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-display text-3xl text-primary">{set.title}</h3>
                     <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
-                      {set.price}
+                      {bentoPrices[set.slug]}
                     </span>
                   </div>
                   <ul className="mt-4 space-y-2 text-sm leading-6 text-surface-muted">
@@ -51,9 +67,9 @@ export default function MenuPage() {
       <div id="enquiry" className="mt-16 rounded-[2rem] bg-[#f5e3dc] p-6 sm:p-8">
         <h2 className="font-display text-3xl text-primary">Order bento sets</h2>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-surface-muted">
-          Pick your set, fill in your delivery details, and flag any dietary restrictions. We will confirm via WhatsApp.
+          Mix and match your sets, fill in your delivery details, and flag any dietary restrictions. We will confirm via WhatsApp.
         </p>
-        <BentoEnquiryForm />
+        <BentoEnquiryForm bentoPrices={bentoPrices} />
       </div>
     </div>
   );

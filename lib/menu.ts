@@ -176,6 +176,13 @@ export const festiveBentoSets = [
       "Rice",
     ],
   },
+  {
+    slug: "build-your-own",
+    title: "Build Your Own",
+    price: "—",
+    image: null,
+    items: ["Choose your own dishes — we'll confirm details and price via WhatsApp"],
+  },
 ];
 
 export const jarHighlights = [

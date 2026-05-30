@@ -1286,7 +1286,7 @@ export async function updateDeliveryRule(slug: string, fee: number, minOrder?: n
   );
 }
 
-export async function updateProductInventory(productSlug: string, stockQuantity: number, active?: boolean) {
+export async function updateProductInventory(productSlug: string, stockQuantity: number, active?: boolean, price?: number) {
   if (!hasDatabaseUrl()) {
     throw new Error("DATABASE_URL is not configured");
   }
@@ -1295,9 +1295,10 @@ export async function updateProductInventory(productSlug: string, stockQuantity:
     `update products
      set stock_quantity = $2,
          active = coalesce($3, active),
+         price = coalesce($4, price),
          updated_at = now()
      where slug = $1`,
-    [productSlug, stockQuantity, typeof active === "boolean" ? active : null],
+    [productSlug, stockQuantity, typeof active === "boolean" ? active : null, typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : null],
   );
 }
 

@@ -13,6 +13,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const form = await request.formData();
   const stockQuantity = Number(form.get("stock_quantity") ?? NaN);
   const active = String(form.get("active") ?? "true").trim() === "true";
+  const priceRaw = form.get("price");
+  const price = priceRaw !== null && priceRaw !== "" ? Number(priceRaw) : undefined;
   const redirectTo = String(form.get("redirect_to") ?? "/admin").trim() || "/admin";
 
   if (!Number.isFinite(stockQuantity) || stockQuantity < 0) {
@@ -20,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   try {
-    await updateProductInventory(slug, stockQuantity, active);
+    await updateProductInventory(slug, stockQuantity, active, price);
     await traceAndNotify({
       eventType: "product_inventory_updated",
       source: "admin",

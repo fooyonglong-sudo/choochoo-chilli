@@ -16,7 +16,7 @@ const DIETARY_OPTIONS = [
   "Gluten-free",
 ];
 
-export function BentoEnquiryForm() {
+export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, string> }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -24,17 +24,22 @@ export function BentoEnquiryForm() {
   const [customerAddress, setCustomerAddress] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliverySlot, setDeliverySlot] = useState("9am – 11:59am");
-  const [selectedSet, setSelectedSet] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [selections, setSelections] = useState<Record<string, number>>({});
   const [dietaryRestrictions, setDietaryRestrictions] = useState<string[]>([]);
+
+  const totalQuantity = Object.values(selections).reduce((sum, qty) => sum + qty, 0);
+  const selectedSummary = festiveBentoSets
+    .filter((set) => (selections[set.slug] ?? 0) > 0)
+    .map((set) => `${selections[set.slug]}x ${set.title}`)
+    .join(", ");
 
   const syntheticEmail = `${customerPhone.replace(/\D+/g, "") || "lead"}@choochoochilli.local`;
   const submittedEmail = customerEmail.trim() || syntheticEmail;
 
   const compiledMessage = [
     `Phone: ${customerPhone || "Not specified"}`,
-    `Bento set: ${selectedSet || "Not selected"}`,
-    `Quantity: ${quantity}`,
+    `Bento selections: ${selectedSummary || "None"}`,
+    `Total pax: ${totalQuantity}`,
     `Delivery address: ${customerAddress || "Not specified"}`,
     `Delivery date: ${deliveryDate || "Not specified"} | Slot: ${deliverySlot}`,
     `Dietary restrictions: ${dietaryRestrictions.length ? dietaryRestrictions.join(", ") : "None"}`,
@@ -45,9 +50,20 @@ export function BentoEnquiryForm() {
       isValidSingaporePhone(customerPhone) &&
       customerAddress &&
       deliveryDate &&
-      selectedSet &&
-      quantity >= 1,
+      totalQuantity >= 1,
   );
+
+  function setQty(slug: string, delta: number) {
+    setSelections((prev) => {
+      const current = prev[slug] ?? 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        const { [slug]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [slug]: next };
+    });
+  }
 
   function toggleDietary(item: string) {
     setDietaryRestrictions((prev) =>
@@ -61,7 +77,7 @@ export function BentoEnquiryForm() {
       <input type="hidden" name="customer_email" value={submittedEmail} />
       <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="event_date" value={deliveryDate} />
-      <input type="hidden" name="guest_count" value={String(quantity)} />
+      <input type="hidden" name="guest_count" value={String(totalQuantity)} />
       <input type="hidden" name="service_type" value="Bento Delivery" />
       <input type="hidden" name="message" value={compiledMessage} />
       <input type="hidden" name="_return_to" value="/menu/thanks" />
@@ -90,32 +106,61 @@ export function BentoEnquiryForm() {
         <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
           <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Choose a set</p>
-            <h2 className="mt-2 font-display text-3xl text-primary">Pick your bento set</h2>
+            <h2 className="mt-2 font-display text-3xl text-primary">Build your order</h2>
+            <p className="mt-2 text-xs text-surface-muted">Mix and match sets. Add quantities with + / −.</p>
             <div className="mt-6 grid gap-3">
-              {festiveBentoSets.map((set) => (
-                <button
-                  key={set.slug}
-                  type="button"
-                  onClick={() => setSelectedSet(set.title)}
-                  className={[
-                    "rounded-[1.5rem] border px-5 py-4 text-left transition",
-                    selectedSet === set.title
-                      ? "border-primary bg-[#fbf4f1]"
-                      : "border-[rgba(144,111,107,0.14)] bg-white",
-                  ].join(" ")}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="font-semibold text-primary">{set.title}</p>
-                      <p className="mt-1 text-xs leading-5 text-surface-muted">{set.items.join(", ")}</p>
+              {festiveBentoSets.map((set) => {
+                const qty = selections[set.slug] ?? 0;
+                return (
+                  <div
+                    key={set.slug}
+                    className={[
+                      "rounded-[1.5rem] border px-5 py-4 transition",
+                      qty > 0
+                        ? "border-primary bg-[#fbf4f1]"
+                        : "border-[rgba(144,111,107,0.14)] bg-white",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-primary">{set.title}</p>
+                        <p className="mt-1 text-xs leading-5 text-surface-muted line-clamp-2">
+                          {set.items.join(", ")}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
+                          {bentoPrices[set.slug] ?? set.price}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setQty(set.slug, -1)}
+                            disabled={qty === 0}
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(144,111,107,0.25)] bg-white text-primary disabled:opacity-30"
+                          >
+                            −
+                          </button>
+                          <span className="w-6 text-center text-sm font-semibold text-primary">{qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => setQty(set.slug, 1)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <span className="mt-0.5 shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
-                      {set.price}
-                    </span>
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
+            {totalQuantity > 0 && (
+              <p className="mt-4 text-sm font-semibold text-primary">
+                {totalQuantity} box{totalQuantity !== 1 ? "es" : ""} selected — {selectedSummary}
+              </p>
+            )}
           </section>
 
           <section className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
@@ -194,19 +239,6 @@ export function BentoEnquiryForm() {
                   </select>
                 </div>
               </div>
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                  Quantity *
-                </p>
-                <input
-                  value={quantity}
-                  onChange={(event) => setQuantity(Number(event.target.value) || 0)}
-                  type="number"
-                  min={1}
-                  placeholder="1"
-                  className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                />
-              </div>
             </div>
             <button
               type="button"
@@ -249,17 +281,18 @@ export function BentoEnquiryForm() {
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Order summary</p>
             <div className="mt-3 space-y-2 text-sm leading-6 text-surface-muted">
               <p>
-                <span className="font-semibold text-primary">Set:</span> {selectedSet}
+                <span className="font-semibold text-primary">Sets:</span>{" "}
+                {selectedSummary || "None"}
               </p>
               <p>
-                <span className="font-semibold text-primary">Quantity:</span> {quantity}
+                <span className="font-semibold text-primary">Total boxes:</span> {totalQuantity}
               </p>
               <p>
                 <span className="font-semibold text-primary">Delivery address:</span> {customerAddress}
               </p>
               <p>
                 <span className="font-semibold text-primary">Delivery date:</span>{" "}
-                {deliveryDate || "Not selected"}
+                {deliveryDate || "Not selected"}{deliveryDate ? ` | ${deliverySlot}` : ""}
               </p>
               <p>
                 <span className="font-semibold text-primary">Phone:</span> {customerPhone}
