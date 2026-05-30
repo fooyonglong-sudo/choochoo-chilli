@@ -19,6 +19,14 @@ export async function POST(request: Request) {
     updates.push([key, value.toString()]);
   }
 
+  await query(
+    `CREATE TABLE IF NOT EXISTS site_settings (
+       key TEXT PRIMARY KEY,
+       value TEXT NOT NULL DEFAULT '',
+       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )`
+  );
+
   for (const [key, value] of updates) {
     await query(
       `INSERT INTO site_settings (key, value, updated_at)
