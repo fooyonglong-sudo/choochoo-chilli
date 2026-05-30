@@ -59,7 +59,7 @@ export function SiteShell({
           </div>
           <div className="flex flex-col gap-2 text-sm text-surface-muted">
             <span className="font-semibold text-surface-ink">Contact</span>
-            <a href="https://wa.me/82333288" target="_blank" rel="noreferrer">WhatsApp us</a>
+            <a href="https://wa.me/6596570688" target="_blank" rel="noreferrer">WhatsApp us</a>
             <span>Payment via PayLah / PayNow</span>
             <Link href="/catering">Catering enquiries</Link>
             <Link href="/admin" className="mt-4 text-xs text-surface-muted/50 hover:text-surface-muted">Admin login</Link>
@@ -67,13 +67,13 @@ export function SiteShell({
         </div>
       </footer>
       <a
-        href="https://wa.me/82333288"
+        href="https://wa.me/6596570688"
         target="_blank"
         rel="noreferrer"
         aria-label="Chat on WhatsApp"
-        className="fixed bottom-4 right-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-[0_18px_40px_rgba(37,211,102,0.35)] transition hover:scale-105 sm:h-16 sm:w-16"
+        className="fixed bottom-5 right-5 inline-flex h-20 w-20 items-center justify-center rounded-full bg-[#25d366] text-white shadow-[0_18px_40px_rgba(37,211,102,0.35)] transition hover:scale-105 sm:h-24 sm:w-24"
       >
-        <MessageCircle className="h-7 w-7" />
+        <MessageCircle className="h-10 w-10 sm:h-12 sm:w-12" />
       </a>
     </div>
   );

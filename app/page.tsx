@@ -92,29 +92,29 @@ const foodGallery = [
 export default async function HomePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-      <section className="max-w-5xl">
+      <section className="mx-auto max-w-6xl text-center">
         <div className="space-y-8">
           <div className="space-y-4">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">❤️ Our Story</p>
-            <h1 className="max-w-4xl font-display text-5xl leading-[0.95] tracking-tight text-primary sm:text-6xl lg:text-7xl">
+            <h1 className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] tracking-tight text-primary sm:text-6xl lg:text-7xl">
               At ChooChoo Chilli, everything begins with family.
             </h1>
-            <p className="max-w-2xl text-lg leading-8 text-surface-muted sm:text-xl">
+            <p className="mx-auto max-w-4xl text-lg leading-8 text-surface-muted sm:text-xl">
               What started as a small recipe shared around the dinner table has grown into jars of chilli, hearty bento sets,
               and catering that bring comfort to homes and gatherings across Singapore.
             </p>
-            <p className="max-w-2xl text-base leading-7 text-surface-muted sm:text-lg">
+            <p className="mx-auto max-w-4xl text-base leading-7 text-surface-muted sm:text-lg">
               We believe food should be homemade with passion — cooked with care, shared with love, and enjoyed by all
               generations. That’s why we keep things simple: fresh ingredients, authentic flavors, and a storefront designed
               to make ordering easy for everyone.
             </p>
-            <p className="max-w-2xl text-base leading-7 text-surface-muted sm:text-lg">
+            <p className="mx-auto max-w-4xl text-base leading-7 text-surface-muted sm:text-lg">
               Whether you’re picking up a jar for your kitchen, ordering a bento for lunch, or planning a celebration,
               ChooChoo Chilli is here to serve warmth, flavor, and a touch of home.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             <Link href="/products" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
               Home Made Chilli
             </Link>
@@ -126,7 +126,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
             {traits.map((trait) => (
               <article key={trait.title} className="rounded-[1.5rem] bg-white p-5 shadow-sm ring-1 ring-[rgba(144,111,107,0.08)]">
                 <p className="text-base font-black uppercase tracking-[0.16em] text-primary sm:text-lg">{trait.title}</p>

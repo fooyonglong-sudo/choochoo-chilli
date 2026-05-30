@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProductBySlug } from "@/lib/chilli-data";
+import { spiceBadgeClass, spiceLabel } from "@/lib/spice";
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +45,8 @@ export default async function ProductDetailPage({
               <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold uppercase tracking-[0.22em] text-primary">
                 {product.available ? "Available for order" : "Sold out"}
               </span>
-              <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold uppercase tracking-[0.22em] text-primary">
-                {product.heat}
+              <span className={`rounded-full px-4 py-2 text-sm font-semibold uppercase tracking-[0.22em] ${spiceBadgeClass(product.heat)}`}>
+                {spiceLabel(product.heat)}
               </span>
               <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold uppercase tracking-[0.22em] text-primary">
                 {product.collection}

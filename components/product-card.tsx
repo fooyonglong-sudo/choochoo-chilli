@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Product } from "@/lib/catalog";
+import { spiceBadgeClass, spiceLabel } from "@/lib/spice";
 
 export function ProductCard({ product }: { product: Product }) {
   const soldOut = !product.available;
@@ -24,8 +25,8 @@ export function ProductCard({ product }: { product: Product }) {
             <p className="text-[10px] uppercase tracking-[0.28em] text-secondary">{product.badge}</p>
             <h3 className="mt-1 line-clamp-2 text-2xl font-black tracking-tight">{product.name}</h3>
           </div>
-          <div className="shrink-0 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-white">
-            {soldOut ? "Sold out" : product.heat}
+          <div className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${soldOut ? "bg-primary text-white" : spiceBadgeClass(product.heat)}`}>
+            {soldOut ? "Sold out" : spiceLabel(product.heat)}
           </div>
         </div>
       </div>

@@ -14,7 +14,7 @@ export default function BentoThanksPage() {
             Back to bento sets
           </Link>
           <a
-            href="https://wa.me/82333288"
+            href="https://wa.me/6596570688"
             target="_blank"
             rel="noreferrer"
             className="inline-flex rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-3 text-sm font-semibold text-primary"

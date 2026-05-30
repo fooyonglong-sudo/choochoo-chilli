@@ -1,5 +1,5 @@
 const FROM_ADDRESS = process.env.GMAIL_USER ?? "choochoochilli@gmail.com";
-const WHATSAPP_URL = "https://wa.me/6582333288";
+const WHATSAPP_URL = "https://wa.me/6596570688";
 
 async function getTransporter() {
   const user = process.env.GMAIL_USER;
