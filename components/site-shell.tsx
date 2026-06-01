@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, ShoppingBag, Menu, Search } from "lucide-react";
+import { MessageCircle, Menu } from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -24,9 +24,7 @@ export function SiteShell({
             <Menu className="h-5 w-5" />
           </button>
           <BrandMark />
-          <button className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[rgba(144,111,107,0.2)] bg-white text-primary shadow-sm">
-            <Search className="h-5 w-5" />
-          </button>
+          <div className="h-12 w-12" aria-hidden="true" />
         </div>
         <nav className="mx-auto flex max-w-7xl gap-3 overflow-x-auto px-4 pb-4 sm:px-6 lg:px-8">
           {nav.map((item) => (

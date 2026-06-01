@@ -426,7 +426,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
           <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_0.8fr]">
             <div className="space-y-3">
               {selectedProducts.map((product) => (
-                <div key={product.slug} className="flex items-center gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.12)] px-4 py-3">
+                <div key={product.slug} className="grid gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.12)] px-4 py-3 sm:grid-cols-[4rem_1fr_auto] sm:items-center">
                   {product.image ? (
                     <img src={product.image} alt={product.name} loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-[1rem] bg-[#fff8f4] object-contain p-1" />
                   ) : (
@@ -435,8 +435,22 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
                   <div>
                     <p className="font-semibold text-primary">{product.name}</p>
                     <p className="text-sm text-surface-muted">{product.quantity} x {formatMoney(product.price)}</p>
+                    <p className="mt-1 text-sm font-semibold text-primary">{product.available ? formatMoney(product.price * product.quantity) : "not included"}</p>
                   </div>
-                  <p className="ml-auto font-semibold text-primary">{product.available ? formatMoney(product.price * product.quantity) : "not included"}</p>
+                  <div className="flex items-center gap-3 sm:justify-end">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(144,111,107,0.18)] bg-[#fbf4f1] px-3 py-2">
+                      <button type="button" onClick={() => updateQuantity(product.slug, product.quantity - 1)} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary">
+                        -
+                      </button>
+                      <span className="min-w-8 text-center text-base font-semibold text-primary">{product.quantity}</span>
+                      <button type="button" onClick={() => updateQuantity(product.slug, product.quantity + 1)} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary">
+                        +
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => removeProduct(product.slug)} className="text-sm font-semibold text-surface-muted">
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))}
               {unavailableSelections.length ? (
@@ -449,19 +463,49 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
               <SummaryLine label="Subtotal" value={formatMoney(subtotal)} />
               <SummaryLine label={deliveryRule?.title ?? "Delivery"} value={formatMoney(deliveryFee)} />
               <SummaryLine label="Total" value={formatMoney(total)} strong />
-              <div className="mt-5 rounded-[1.25rem] bg-white px-4 py-3 text-sm leading-6 text-surface-muted">
-                <p><span className="font-semibold text-primary">Name:</span> {customerName}</p>
-                <p><span className="font-semibold text-primary">Phone:</span> {customerPhone}</p>
-                <p><span className="font-semibold text-primary">Email:</span> {customerEmail || "Not provided"}</p>
-                <p><span className="font-semibold text-primary">Method:</span> {deliveryRule?.title ?? deliveryMethod}</p>
+              <div className="mt-5 grid gap-3 rounded-[1.25rem] bg-white px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Edit details</p>
+                <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Your name *" className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none" />
+                <input
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(normalizeSingaporePhone(event.target.value))}
+                  placeholder="Handphone number *"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{8}"
+                  maxLength={8}
+                  className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none"
+                />
+                <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Email address (optional)" type="email" className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none" />
+                <p className="text-sm text-surface-muted"><span className="font-semibold text-primary">Method:</span> {deliveryRule?.title ?? deliveryMethod}</p>
                 {deliveryMethod === "delivery" ? (
                   <>
-                    <p><span className="font-semibold text-primary">Address:</span> {deliveryAddress}</p>
-                    <p><span className="font-semibold text-primary">Date:</span> {deliveryDate} | {deliverySlot}</p>
+                    <textarea value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} rows={3} placeholder="Delivery address *" className="rounded-[1rem] border border-[rgba(144,111,107,0.18)] bg-white px-4 py-3 text-sm outline-none" />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} type="date" min={minDeliveryDate} className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none" />
+                      <select value={deliverySlot} onChange={(e) => setDeliverySlot(e.target.value)} className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none">
+                        <option>9am - 11:59am</option>
+                        <option>12pm - 2:59pm</option>
+                        <option>3pm - 5:59pm</option>
+                        <option>6pm - 8:59pm</option>
+                        <option>9pm - 12am</option>
+                      </select>
+                    </div>
                   </>
                 ) : (
-                  <p><span className="font-semibold text-primary">Pickup:</span> {selectedPickupPoint?.label ?? "Pickup"}</p>
+                  <select
+                    value={pickupPointId}
+                    onChange={(event) => setPickupPointId(event.target.value)}
+                    className="min-h-12 rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-4 text-sm outline-none"
+                  >
+                    {pickupOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 )}
+                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="Special instructions or additional notes" className="rounded-[1rem] border border-[rgba(144,111,107,0.18)] bg-white px-4 py-3 text-sm outline-none" />
               </div>
             </div>
           </div>
