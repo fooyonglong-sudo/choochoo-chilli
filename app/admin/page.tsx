@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { unstable_noStore as noStore } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { OrdersTable, EnquiriesTable } from "./admin-tables";
 import {
@@ -130,6 +131,7 @@ export default async function AdminPage({
     completed_type?: string;
   }>;
 }) {
+  noStore();
   const params = (await searchParams) ?? {};
   const authenticated = await isAdminAuthenticated();
 

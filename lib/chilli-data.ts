@@ -25,6 +25,7 @@ type ProductRow = {
 
 const legacyProductSlugs = ["sambal-chilli", "belachan-chilli", "hae-bee-hiam", "thai-chilli", "thai-spicy-chilli-big"];
 let catalogSyncPromise: Promise<void> | null = null;
+const adminRecordStartDate = "2026-06-01T00:00:00+08:00";
 
 type CateringOfferRow = {
   title: string;
@@ -1086,30 +1087,33 @@ export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {
       latestAuditRows,
     ] = await Promise.all([
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from products where active = true`),
-      readRowsOrNull<{ count: string }>(`select count(*)::text as count from orders`),
-      readRowsOrNull<{ count: string }>(`select count(*)::text as count from catering_enquiries`),
-      readRowsOrNull<{ count: string }>(`select count(*)::text as count from newsletter_subscribers`),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from orders where created_at >= $1`, [adminRecordStartDate]),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from catering_enquiries where created_at >= $1`, [adminRecordStartDate]),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from newsletter_subscribers where created_at >= $1`, [adminRecordStartDate]),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from confirmation_outbox`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from analytics_events`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from audit_events`),
       readRowsOrNull<{ customer_name: string; status: string; created_at: string }>(`
         select customer_name, status, created_at
         from orders
+        where created_at >= $1
         order by created_at desc
         limit 1
-      `),
+      `, [adminRecordStartDate]),
       readRowsOrNull<{ customer_name: string; service_type: string; created_at: string }>(`
         select customer_name, service_type, created_at
         from catering_enquiries
+        where created_at >= $1
         order by created_at desc
         limit 1
-      `),
+      `, [adminRecordStartDate]),
       readRowsOrNull<{ email: string; name: string; created_at: string }>(`
         select email, name, created_at
         from newsletter_subscribers
+        where created_at >= $1
         order by created_at desc
         limit 1
-      `),
+      `, [adminRecordStartDate]),
       readRowsOrNull<{ recipient_email: string; template: string; status: string; created_at: string }>(`
         select recipient_email, template, status, created_at
         from confirmation_outbox
@@ -1229,10 +1233,11 @@ export async function listAdminOrders(limit = 20): Promise<AdminOrderRecord[]> {
      from orders o
      left join order_items oi on oi.order_id = o.id
      left join products p on p.slug = oi.product_slug
+     where o.created_at >= $2
      group by o.id
      order by o.created_at desc
      limit $1`,
-    [limit],
+    [limit, adminRecordStartDate],
   );
 
   return (rows ?? []).map(toOrderRecord);
@@ -1242,9 +1247,10 @@ export async function listAdminEnquiries(limit = 20): Promise<AdminEnquiryRecord
   const rows = await query<AdminEnquiryRow>(
     `select id, coalesce(enquiry_number, '') as enquiry_number, customer_name, customer_email, event_date, guest_count, service_type, message, status, created_at, updated_at
      from catering_enquiries
+     where created_at >= $2
      order by created_at desc
      limit $1`,
-    [limit],
+    [limit, adminRecordStartDate],
   );
 
   return (rows ?? []).map(toEnquiryRecord);
@@ -1254,9 +1260,10 @@ export async function listAdminSubscribers(limit = 20): Promise<AdminSubscriberR
   const rows = await query<AdminSubscriberRow>(
     `select id, email, name, source, created_at
      from newsletter_subscribers
+     where created_at >= $2
      order by created_at desc
      limit $1`,
-    [limit],
+    [limit, adminRecordStartDate],
   );
 
   return (rows ?? []).map(toSubscriberRecord);
