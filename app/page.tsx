@@ -81,11 +81,12 @@ const foodGallery = [
   "49_Belacan_Chilli.png",
   "50_HaeBeeHiam_Spicy_Dried_Prawn_Chilli.png",
   "51_Thai_Spicy_Chilli_Dipping_Sauce.png",
+  "52_Nasi_Lemak_Bento.jpeg",
 ].map((file) => ({
   file,
   title: file
     .replace(/^\d+_/, "")
-    .replace(/\.png$/, "")
+    .replace(/\.(png|jpe?g)$/i, "")
     .replaceAll("_", " "),
 }));
 
