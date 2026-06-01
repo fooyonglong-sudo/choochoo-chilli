@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 
 import type { Product } from "@/lib/catalog";
 import type { DeliveryRule } from "@/lib/delivery";
@@ -9,12 +8,12 @@ import { formatMoney } from "@/lib/delivery";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { PostalAddressInput } from "@/components/postal-address-input";
 
-const PAYLAH_URL = "https://www.dbs.com.sg/personal/mobile/paylink/index.html?tranRef=97iEvO7MLB";
-
 type SelectedItem = {
   slug: string;
   quantity: number;
 };
+
+type CheckoutStep = 1 | 2 | 3;
 
 type CartCheckoutFlowProps = {
   products: Product[];
@@ -23,17 +22,22 @@ type CartCheckoutFlowProps = {
   siteSettings?: Record<string, string>;
 };
 
+const stepLabels: Record<CheckoutStep, string> = {
+  1: "Basket",
+  2: "Details",
+  3: "Review",
+};
+
 export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSettings = {} }: CartCheckoutFlowProps) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<CheckoutStep>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
-  const [deliverySlot, setDeliverySlot] = useState("9am – 11:59am");
+  const [deliverySlot, setDeliverySlot] = useState("9am - 11:59am");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"paylah" | "other">("paylah");
   const [pickupPointId, setPickupPointId] = useState("primary");
   const [items, setItems] = useState<SelectedItem[]>(
     () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
@@ -59,16 +63,21 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
   const unavailableSelections = selectedProducts.filter((product) => !product.available);
   const subtotal = availableSelections.reduce((total, product) => total + product.price * product.quantity, 0);
   const deliveryFee = Number(deliveryRule?.fee ?? 0);
+  const minimumOrder = Number(deliveryRule?.minOrder ?? 0);
   const total = subtotal + deliveryFee;
-  const meetsMinimum = subtotal >= Number(deliveryRule?.minOrder ?? 0);
+  const meetsMinimum = subtotal >= minimumOrder;
+  const amountToMinimum = Math.max(minimumOrder - subtotal, 0);
   const submissionItems = availableSelections.map((item) => ({ productSlug: item.slug, quantity: item.quantity }));
+  const submittedEmail = customerEmail.trim() || `${customerPhone || "lead"}@choochoochilli.local`;
+
   const pickupOptions = useMemo(() => {
     const options: Array<{ id: string; label: string; address: string; times: string }> = [];
-
-    const primaryLabel = siteSettings.pickup_primary_name?.trim() || "Main pickup point";
-    const primaryAddress = siteSettings.pickup_primary_address?.trim() || "";
-    const primaryTimes = siteSettings.pickup_primary_times?.trim() || "";
-    options.push({ id: "primary", label: primaryLabel, address: primaryAddress, times: primaryTimes });
+    options.push({
+      id: "primary",
+      label: siteSettings.pickup_primary_name?.trim() || "Main pickup point",
+      address: siteSettings.pickup_primary_address?.trim() || "",
+      times: siteSettings.pickup_primary_times?.trim() || "",
+    });
 
     if (siteSettings.pickup_secondary_enabled === "true") {
       options.push({
@@ -81,6 +90,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
 
     return options;
   }, [siteSettings]);
+
   const selectedPickupPoint = pickupOptions.find((option) => option.id === pickupPointId) ?? pickupOptions[0];
   const minDeliveryDate = useMemo(() => {
     const d = new Date();
@@ -105,29 +115,32 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
         ]
           .filter(Boolean)
           .join("\n");
-  const submitDisabled =
-    !submissionItems.length ||
-    !customerName ||
-    !isValidSingaporePhone(customerPhone) ||
-    !meetsMinimum ||
-    (deliveryMethod === "delivery" && (!deliveryAddress || !deliveryDate));
+
+  const basketValid = submissionItems.length > 0 && meetsMinimum;
+  const detailsValid = Boolean(
+    customerName &&
+      isValidSingaporePhone(customerPhone) &&
+      (deliveryMethod !== "delivery" || (deliveryAddress && deliveryDate)),
+  );
+  const submitDisabled = !basketValid || !detailsValid;
 
   function updateQuantity(slug: string, quantity: number) {
-    setItems((current) => current.map((item) => (item.slug === slug ? { ...item, quantity } : item)).filter((item) => item.quantity > 0));
+    setItems((current) =>
+      current
+        .map((item) => (item.slug === slug ? { ...item, quantity } : item))
+        .filter((item) => item.quantity > 0),
+    );
   }
 
   function addProduct(slug: string) {
     const product = products.find((entry) => entry.slug === slug);
-    if (!product || !product.available) {
-      return;
-    }
+    if (!product || !product.available) return;
 
     setItems((current) => {
       const existing = current.find((item) => item.slug === slug);
       if (existing) {
         return current.map((item) => (item.slug === slug ? { ...item, quantity: item.quantity + 1 } : item));
       }
-
       return [...current, { slug, quantity: 1 }];
     });
   }
@@ -136,150 +149,144 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
     setItems((current) => current.filter((item) => item.slug !== slug));
   }
 
+  function goToStep(nextStep: CheckoutStep) {
+    setStep(nextStep);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   return (
-    <form action="/api/orders" method="post" className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+    <form action="/api/orders" method="post" className="mt-8">
       <input type="hidden" name="items" value={JSON.stringify(submissionItems)} />
       <input type="hidden" name="customer_name" value={customerName} />
-      <input type="hidden" name="customer_email" value={customerEmail} />
+      <input type="hidden" name="customer_email" value={submittedEmail} />
       <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="delivery_method" value={deliveryMethod} />
       <input type="hidden" name="delivery_rule_slug" value={deliveryRule?.slug ?? ""} />
       <input type="hidden" name="notes" value={compiledNotes} />
-      <input type="hidden" name="payment_mode" value={paymentMethod === "paylah" ? "paylah" : "intent-only"} />
 
-      <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1</p>
-            <h2 className="mt-2 font-display text-3xl text-primary">Build the basket</h2>
-          </div>
-          <span className="rounded-full bg-[#f6ebe8] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            {items.length} item{items.length === 1 ? "" : "s"}
-          </span>
-        </div>
-        <div className="mt-6 grid gap-4">
-          {products.map((product) => {
-            const selected = items.find((item) => item.slug === product.slug);
-            const soldOut = !product.available;
+      <div className="mb-6 rounded-[2rem] bg-white p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {([1, 2, 3] as const).map((s) => {
+            const active = step === s;
+            const done = step > s;
             return (
-              <article key={product.slug} className="rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] p-4 transition hover:border-[rgba(144,111,107,0.3)]">
-                <div className="overflow-hidden rounded-[1.25rem] bg-[#fff8f4]">
-                  {product.image ? (
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-44 w-full object-contain p-3"
-                    />
-                  ) : (
-                    <div className={`flex h-44 items-end bg-gradient-to-br ${product.palette} p-4`}>
-                      <p className="text-sm font-semibold uppercase tracking-[0.28em] text-white/80">{product.badge}</p>
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
-                    <h3 className="mt-2 text-2xl font-black tracking-tight text-primary">{product.name}</h3>
-                    <p className="mt-2 text-sm leading-6 text-surface-muted">{product.description}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-secondary">{product.badge}</p>
-                    <p className="mt-2 text-2xl font-black text-primary">{formatMoney(product.price)}</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => addProduct(product.slug)}
-                    disabled={soldOut}
-                    className="min-h-14 rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {soldOut ? "Unavailable" : "Add to basket"}
-                  </button>
-                  {selected ? (
-                    <>
-                      <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(144,111,107,0.18)] bg-[#fbf4f1] px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(product.slug, Math.max(1, selected.quantity - 1))}
-                          disabled={soldOut}
-                          className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          -
-                        </button>
-                        <span className="min-w-8 text-center text-base font-semibold text-primary">{selected.quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(product.slug, selected.quantity + 1)}
-                          disabled={soldOut}
-                          className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          +
-                        </button>
-                      </div>
-                      <button type="button" onClick={() => removeProduct(product.slug)} className="text-sm font-semibold text-surface-muted">
-                        Remove
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </article>
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  if (s === 1 || (s === 2 && basketValid) || (s === 3 && basketValid && detailsValid)) {
+                    goToStep(s);
+                  }
+                }}
+                className={`min-h-14 rounded-full px-4 text-left text-sm font-semibold transition ${
+                  active
+                    ? "bg-primary text-white"
+                    : done
+                      ? "bg-[#f5e3dc] text-primary"
+                      : "bg-[#fbf4f1] text-surface-muted"
+                }`}
+              >
+                Step {s}: {stepLabels[s]}
+              </button>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      <section className="grid gap-6">
-        <div className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 2</p>
-          <h2 className="mt-2 font-display text-3xl text-primary">{step === 1 ? "Review before sending" : "Submit order"}</h2>
-          <p className="mt-3 text-sm leading-7 text-surface-muted">
-            Pick the basket first, then confirm the details. The checkout stays short and easy to read.
-          </p>
-          <div className="mt-6 grid gap-4">
-            <input
-              name="customer_name_input"
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              placeholder="Your name"
-              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-            />
+      {step === 1 ? (
+        <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                Email{" "}
-                <span className="font-normal normal-case tracking-normal text-surface-muted">
-                  (optional) — For Confirmation &amp; Receipt
-                </span>
-              </p>
-              <input
-                name="customer_email_input"
-                value={customerEmail}
-                onChange={(event) => setCustomerEmail(event.target.value)}
-                placeholder="Email address"
-                type="email"
-                className="min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-              />
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1</p>
+              <h2 className="mt-2 font-display text-3xl text-primary">Choose your chilli jars</h2>
+              <p className="mt-2 text-sm leading-6 text-surface-muted">Add jars first. Payment is not required now.</p>
             </div>
+            <SummaryPill label="Subtotal" value={formatMoney(subtotal)} />
+          </div>
+
+          <div className="mt-6 grid gap-4">
+            {products.map((product) => {
+              const selected = items.find((item) => item.slug === product.slug);
+              const soldOut = !product.available;
+              return (
+                <article key={product.slug} className="grid gap-4 rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] p-4 sm:grid-cols-[8rem_1fr_auto] sm:items-center">
+                  <div className="overflow-hidden rounded-[1.25rem] bg-[#fff8f4]">
+                    {product.image ? (
+                      <img src={product.image} alt={product.name} loading="lazy" decoding="async" className="h-32 w-full object-contain p-2" />
+                    ) : (
+                      <div className={`h-32 bg-gradient-to-br ${product.palette}`} />
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{product.collection}</p>
+                    <h3 className="mt-1 text-2xl font-black tracking-tight text-primary">{product.name}</h3>
+                    <p className="mt-1 text-sm leading-6 text-surface-muted">{product.description}</p>
+                    <p className="mt-2 text-lg font-black text-primary">{formatMoney(product.price)}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                    {selected ? (
+                      <>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(144,111,107,0.18)] bg-[#fbf4f1] px-3 py-2">
+                          <button type="button" onClick={() => updateQuantity(product.slug, selected.quantity - 1)} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary">
+                            -
+                          </button>
+                          <span className="min-w-8 text-center text-base font-semibold text-primary">{selected.quantity}</span>
+                          <button type="button" onClick={() => updateQuantity(product.slug, selected.quantity + 1)} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary">
+                            +
+                          </button>
+                        </div>
+                        <button type="button" onClick={() => removeProduct(product.slug)} className="text-sm font-semibold text-surface-muted">
+                          Remove
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => addProduct(product.slug)} disabled={soldOut} className="min-h-14 rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                        {soldOut ? "Unavailable" : "Add"}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {!meetsMinimum && deliveryRule ? (
+            <Notice>
+              Add {formatMoney(amountToMinimum)} more to meet the minimum for {deliveryRule.title}.
+            </Notice>
+          ) : null}
+
+          <StepActions>
+            <button type="button" disabled={!basketValid} onClick={() => goToStep(2)} className="min-h-14 rounded-full bg-primary px-6 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+              Continue to details
+            </button>
+          </StepActions>
+        </section>
+      ) : null}
+
+      {step === 2 ? (
+        <section className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 2</p>
+          <h2 className="mt-2 font-display text-3xl text-primary">Delivery and contact details</h2>
+          <p className="mt-2 text-sm leading-6 text-surface-muted">No payment needed. We will confirm your order by WhatsApp.</p>
+
+          <div className="mt-6 grid gap-4">
+            <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Your name *" className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
             <input
-              name="customer_phone_input"
               value={customerPhone}
               onChange={(event) => setCustomerPhone(normalizeSingaporePhone(event.target.value))}
-              placeholder="Handphone number (e.g. 91234567)"
+              placeholder="Handphone number e.g. 91234567 *"
               type="tel"
               inputMode="numeric"
               pattern="[0-9]{8}"
               maxLength={8}
               className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
             />
-            <p className="text-sm text-surface-muted">Use a Singapore 8-digit phone number.</p>
-            <select
-              name="delivery_method_input"
-              value={deliveryMethod}
-              onChange={(event) => setDeliveryMethod(event.target.value as DeliveryRule["method"])}
-              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-            >
+            <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Email address (optional)" type="email" className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
+
+            <select value={deliveryMethod} onChange={(event) => setDeliveryMethod(event.target.value as DeliveryRule["method"])} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none">
               {deliveryRules.map((rule) => (
                 <option key={rule.slug} value={rule.method}>
                   {rule.title} ({formatMoney(rule.fee)})
@@ -290,256 +297,153 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
             {deliveryMethod === "delivery" ? (
               <>
                 <div>
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                    Delivery address *
-                  </p>
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Delivery address *</p>
                   <PostalAddressInput onAddressChange={setDeliveryAddress} required />
                 </div>
-
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                      Delivery date *
-                    </p>
-                    <input
-                      value={deliveryDate}
-                      onChange={(e) => setDeliveryDate(e.target.value)}
-                      type="date"
-                      min={minDeliveryDate}
-                      className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                    />
-                    <p className="mt-1.5 text-xs text-surface-muted">Minimum 1 week lead time.</p>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                      Time slot *
-                    </p>
-                    <select
-                      value={deliverySlot}
-                      onChange={(e) => setDeliverySlot(e.target.value)}
-                      className="w-full min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                    >
-                      <option>9am – 11:59am</option>
-                      <option>12pm – 2:59pm</option>
-                      <option>3pm – 5:59pm</option>
-                      <option>6pm – 8:59pm</option>
-                      <option>9pm – 12am</option>
+                  <label className="grid gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Delivery date *</span>
+                    <input value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} type="date" min={minDeliveryDate} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
+                    <span className="text-xs text-surface-muted">Minimum 1 week lead time.</span>
+                  </label>
+                  <label className="grid gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Time slot *</span>
+                    <select value={deliverySlot} onChange={(e) => setDeliverySlot(e.target.value)} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none">
+                      <option>9am - 11:59am</option>
+                      <option>12pm - 2:59pm</option>
+                      <option>3pm - 5:59pm</option>
+                      <option>6pm - 8:59pm</option>
+                      <option>9pm - 12am</option>
                     </select>
-                  </div>
+                  </label>
                 </div>
               </>
-            ) : null}
-
-            <textarea
-              name="notes_input"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={4}
-              placeholder="Special instructions or additional notes"
-              className="rounded-[1.5rem] border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-            />
-            {deliveryMethod === "self-collection" ? (
+            ) : (
               <div className="rounded-[1.5rem] bg-white/70 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Pickup point</p>
-                <div className="mt-3 grid gap-3">
-                  <select
-                    value={pickupPointId}
-                    onChange={(event) => setPickupPointId(event.target.value)}
-                    className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
-                  >
-                    {pickupOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedPickupPoint ? (
-                    <div className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3 text-sm text-surface-muted">
-                      <p className="font-semibold text-primary">{selectedPickupPoint.label}</p>
-                      {selectedPickupPoint.address ? <p className="mt-1 whitespace-pre-line">{selectedPickupPoint.address}</p> : null}
-                      {selectedPickupPoint.times ? <p className="mt-2">Collection time: {selectedPickupPoint.times}</p> : null}
-                    </div>
-                  ) : null}
-                </div>
+                <select value={pickupPointId} onChange={(event) => setPickupPointId(event.target.value)} className="mt-3 min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none">
+                  {pickupOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {selectedPickupPoint ? (
+                  <div className="mt-3 rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3 text-sm text-surface-muted">
+                    <p className="font-semibold text-primary">{selectedPickupPoint.label}</p>
+                    {selectedPickupPoint.address ? <p className="mt-1 whitespace-pre-line">{selectedPickupPoint.address}</p> : null}
+                    {selectedPickupPoint.times ? <p className="mt-2">Collection time: {selectedPickupPoint.times}</p> : null}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
+            )}
+
+            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} placeholder="Special instructions or additional notes" className="rounded-[1.5rem] border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
           </div>
 
-          <div className="mt-6 rounded-[1.5rem] bg-white/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Delivery</p>
-            <div className="mt-2 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-lg font-bold text-primary">{deliveryRule?.title ?? "Delivery"}</p>
-                <p className="mt-1 text-sm leading-6 text-surface-muted">{deliveryRule?.description ?? ""}</p>
-              </div>
-              <p className="text-lg font-black text-primary">{formatMoney(deliveryFee)}</p>
-            </div>
-            {deliveryRule ? (
-              <p className="mt-2 text-xs uppercase tracking-[0.22em] text-secondary">
-                Minimum order {formatMoney(deliveryRule.minOrder)}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Payment method selection */}
-        <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Payment</p>
-          <h3 className="mt-2 font-display text-3xl text-primary">How to pay</h3>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("paylah")}
-              className={`rounded-[1.5rem] border-2 p-4 text-left transition ${
-                paymentMethod === "paylah"
-                  ? "border-primary bg-[#f5e3dc]"
-                  : "border-[rgba(144,111,107,0.2)] bg-white"
-              }`}
-            >
-              <p className="font-semibold text-primary">Pay via PayLah / PayNow</p>
-              <p className="mt-1 text-sm text-surface-muted">DBS PayLah or any PayNow-enabled bank app</p>
+          <StepActions>
+            <button type="button" onClick={() => goToStep(1)} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-6 text-base font-semibold text-primary">
+              Back
             </button>
-            <button
-              type="button"
-              onClick={() => setPaymentMethod("other")}
-              className={`rounded-[1.5rem] border-2 p-4 text-left transition ${
-                paymentMethod === "other"
-                  ? "border-primary bg-[#f5e3dc]"
-                  : "border-[rgba(144,111,107,0.2)] bg-white"
-              }`}
-            >
-              <p className="font-semibold text-primary">Pay later / Other</p>
-              <p className="mt-1 text-sm text-surface-muted">We'll contact you to arrange payment</p>
+            <button type="button" disabled={!detailsValid} onClick={() => goToStep(3)} className="min-h-14 rounded-full bg-primary px-6 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+              Continue to review
             </button>
-          </div>
+          </StepActions>
+        </section>
+      ) : null}
 
-          {paymentMethod === "paylah" && (
-            <div className="mt-4 rounded-[1.5rem] border border-[rgba(144,111,107,0.18)] bg-[#faf3ef] p-5">
-              <p className="font-semibold text-primary">DBS PayLah / PayNow</p>
-              <p className="mt-2 text-sm leading-6 text-surface-muted">
-                Scan the QR code below, or click the PayLink button to pay on your phone. After payment, take a screenshot of your receipt and WhatsApp or Telegram it to us.
-              </p>
-              <div className="mt-4 flex flex-wrap items-start gap-6">
-                <div className="shrink-0">
-                  <Image
-                    src="/paynow/paylah-qr.jpg"
-                    alt="DBS PayLah QR code"
-                    width={160}
-                    height={160}
-                    className="rounded-[1rem] border border-[rgba(144,111,107,0.18)] bg-white p-2"
-                  />
-                  <p className="mt-2 text-center text-xs text-surface-muted">Scan to pay</p>
-                </div>
-                <div className="flex-1 space-y-3">
-                  <a
-                    href={PAYLAH_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-12 items-center rounded-full bg-[#d22d2d] px-6 py-3 text-sm font-semibold text-white"
-                  >
-                    Pay via DBS PayLink
-                  </a>
-                  <p className="text-xs leading-5 text-surface-muted">
-                    After payment, please send your receipt screenshot via WhatsApp or Telegram so we can confirm your order.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+      {step === 3 ? (
+        <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 3</p>
+          <h2 className="mt-2 font-display text-3xl text-primary">Review and send order</h2>
+          <p className="mt-2 text-sm leading-6 text-surface-muted">Your order will be saved first. We will contact you to confirm payment and delivery.</p>
 
-        <div className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Review</p>
-              <h3 className="mt-2 font-display text-3xl text-primary">Basket summary</h3>
-            </div>
-            <div className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">{formatMoney(total)}</div>
-          </div>
-          <div className="mt-5 space-y-3">
-            {selectedProducts.length ? (
-              selectedProducts.map((product) => (
+          <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_0.8fr]">
+            <div className="space-y-3">
+              {selectedProducts.map((product) => (
                 <div key={product.slug} className="flex items-center gap-4 rounded-[1.25rem] border border-[rgba(144,111,107,0.12)] px-4 py-3">
                   {product.image ? (
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-16 w-16 shrink-0 rounded-[1rem] bg-[#fff8f4] object-contain p-1"
-                    />
+                    <img src={product.image} alt={product.name} loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-[1rem] bg-[#fff8f4] object-contain p-1" />
                   ) : (
                     <div className={`h-16 w-16 shrink-0 rounded-[1rem] bg-gradient-to-br ${product.palette}`} />
                   )}
                   <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-primary">{product.name}</p>
-                      {!product.available ? (
-                        <span className="rounded-full bg-[#f6ebe8] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary">
-                          unavailable
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-sm text-surface-muted">
-                      {product.quantity} × {formatMoney(product.price)}
-                    </p>
+                    <p className="font-semibold text-primary">{product.name}</p>
+                    <p className="text-sm text-surface-muted">{product.quantity} x {formatMoney(product.price)}</p>
                   </div>
-                  <p className="ml-auto font-semibold text-primary">
-                    {product.available ? formatMoney(product.price * product.quantity) : "not included"}
-                  </p>
+                  <p className="ml-auto font-semibold text-primary">{product.available ? formatMoney(product.price * product.quantity) : "not included"}</p>
                 </div>
-              ))
-            ) : (
-              <p className="rounded-[1.25rem] border border-dashed border-[rgba(144,111,107,0.18)] px-4 py-6 text-sm text-surface-muted">
-                No items selected yet.
-              </p>
-            )}
-          </div>
-
-          {unavailableSelections.length ? (
-            <div className="mt-5 rounded-[1.25rem] border border-[#e5c7be] bg-[#fbf0eb] px-4 py-3 text-sm text-primary">
-              {unavailableSelections.length} selected item{unavailableSelections.length === 1 ? "" : "s"} are currently unavailable and
-              will be excluded from the order until stock returns.
+              ))}
+              {unavailableSelections.length ? (
+                <Notice>{unavailableSelections.length} unavailable item(s) will not be submitted.</Notice>
+              ) : null}
             </div>
-          ) : null}
+
+            <div className="rounded-[1.5rem] bg-[#fbf4f1] p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Order summary</p>
+              <SummaryLine label="Subtotal" value={formatMoney(subtotal)} />
+              <SummaryLine label={deliveryRule?.title ?? "Delivery"} value={formatMoney(deliveryFee)} />
+              <SummaryLine label="Total" value={formatMoney(total)} strong />
+              <div className="mt-5 rounded-[1.25rem] bg-white px-4 py-3 text-sm leading-6 text-surface-muted">
+                <p><span className="font-semibold text-primary">Name:</span> {customerName}</p>
+                <p><span className="font-semibold text-primary">Phone:</span> {customerPhone}</p>
+                <p><span className="font-semibold text-primary">Email:</span> {customerEmail || "Not provided"}</p>
+                <p><span className="font-semibold text-primary">Method:</span> {deliveryRule?.title ?? deliveryMethod}</p>
+                {deliveryMethod === "delivery" ? (
+                  <>
+                    <p><span className="font-semibold text-primary">Address:</span> {deliveryAddress}</p>
+                    <p><span className="font-semibold text-primary">Date:</span> {deliveryDate} | {deliverySlot}</p>
+                  </>
+                ) : (
+                  <p><span className="font-semibold text-primary">Pickup:</span> {selectedPickupPoint?.label ?? "Pickup"}</p>
+                )}
+              </div>
+            </div>
+          </div>
 
           {!meetsMinimum && deliveryRule ? (
-            <div className="mt-5 rounded-[1.25rem] border border-[#e5c7be] bg-[#fbf0eb] px-4 py-3 text-sm text-primary">
-              Add {formatMoney(Number(deliveryRule.minOrder) - subtotal)} more to meet the minimum for {deliveryRule.title}.
-            </div>
+            <Notice>Add {formatMoney(amountToMinimum)} more to meet the minimum for {deliveryRule.title}.</Notice>
           ) : null}
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 text-base font-semibold text-primary"
-            >
-              Back to basket
+          <StepActions>
+            <button type="button" onClick={() => goToStep(2)} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-6 text-base font-semibold text-primary">
+              Back
             </button>
-            <button
-              type="submit"
-              disabled={submitDisabled}
-              className="min-h-14 rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => setStep(2)}
-            >
-              Submit order
+            <button type="submit" disabled={submitDisabled} className="min-h-14 rounded-full bg-primary px-6 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+              Send order request
             </button>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            {step === 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="min-h-14 rounded-full bg-[#f8ede8] px-5 text-base font-semibold text-primary"
-              >
-                Continue to review
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </section>
+          </StepActions>
+        </section>
+      ) : null}
     </form>
   );
+}
+
+function SummaryPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">
+      {label}: {value}
+    </div>
+  );
+}
+
+function SummaryLine({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`mt-3 flex items-center justify-between gap-4 ${strong ? "border-t border-[rgba(144,111,107,0.16)] pt-3 text-lg font-black text-primary" : "text-sm text-surface-muted"}`}>
+      <span>{label}</span>
+      <span className={strong ? "" : "font-semibold text-primary"}>{value}</span>
+    </div>
+  );
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-5 rounded-[1.25rem] border border-[#e5c7be] bg-[#fbf0eb] px-4 py-3 text-sm text-primary">
+      {children}
+    </div>
+  );
+}
+
+function StepActions({ children }: { children: React.ReactNode }) {
+  return <div className="mt-6 flex flex-wrap justify-end gap-3">{children}</div>;
 }

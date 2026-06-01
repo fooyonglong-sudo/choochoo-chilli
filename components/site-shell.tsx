@@ -60,7 +60,7 @@ export function SiteShell({
           <div className="flex flex-col gap-2 text-sm text-surface-muted">
             <span className="font-semibold text-surface-ink">Contact</span>
             <a href="https://wa.me/6596570688" target="_blank" rel="noreferrer">WhatsApp us</a>
-            <span>Payment via PayLah / PayNow</span>
+            <span>Order first, confirm payment later</span>
             <Link href="/catering">Catering enquiries</Link>
             <Link href="/admin" className="mt-4 text-xs text-surface-muted/50 hover:text-surface-muted">Admin login</Link>
           </div>

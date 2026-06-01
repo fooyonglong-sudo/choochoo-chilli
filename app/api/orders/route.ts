@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
-import { createOrderIntent, getProducts, getDeliveryRules } from "@/lib/chilli-data";
-import { getCheckoutMode } from "@/lib/checkout";
+import { createOrderIntent, getProducts } from "@/lib/chilli-data";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
-import { getStripe } from "@/lib/stripe";
 import { siteRedirectUrl } from "@/lib/site-url";
 import { sendOrderConfirmation } from "@/lib/email";
 
 export async function POST(request: Request) {
   const form = await request.formData();
   const customerName = String(form.get("customer_name") ?? "").trim();
-  const customerEmail = String(form.get("customer_email") ?? "").trim();
   const customerPhone = normalizeSingaporePhone(String(form.get("customer_phone") ?? "").trim());
+  const customerEmail =
+    String(form.get("customer_email") ?? "").trim() ||
+    `${customerPhone || "lead"}@choochoochilli.local`;
   const deliveryMethod = String(form.get("delivery_method") ?? "delivery").trim();
-  const deliveryRuleSlug = String(form.get("delivery_rule_slug") ?? "").trim();
   const notes = String(form.get("notes") ?? "").trim();
   const productSlug = String(form.get("product_slug") ?? "").trim();
   const quantity = Number(form.get("quantity") ?? 1);
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Phone number must be 8 digits" }, { status: 400 });
   }
 
-  const mode = getCheckoutMode();
+  const mode = "intent-only";
   const isRealEmail = !customerEmail.endsWith("@choochoochilli.local");
 
   try {
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
         deliveryMethod,
         notes,
         checkoutMode: mode,
-        initialStatus: mode === "hosted" || mode === "stripe" ? "payment_pending" : "new",
+        initialStatus: "new",
         ...(items.length ? { items } : { productSlug, quantity }),
       }),
       isRealEmail ? getProducts() : Promise.resolve([] as Awaited<ReturnType<typeof getProducts>>),
@@ -81,65 +80,8 @@ export async function POST(request: Request) {
         deliveryDate: deliveryDateStr,
         deliverySlot: deliverySlotMatch,
         totalAmount: subtotal + deliveryFeeAmount,
-        paymentMode: mode === "hosted" ? "paylah" : "intent-only",
+        paymentMode: "intent-only",
       }).catch(() => null);
-    }
-
-    if (mode === "stripe") {
-      const [products, deliveryRules] = await Promise.all([getProducts(), getDeliveryRules()]);
-      const orderItems = items.length ? items : [{ productSlug, quantity }];
-
-      const lineItems: {
-        price_data: { currency: string; product_data: { name: string }; unit_amount: number };
-        quantity: number;
-      }[] = [];
-
-      for (const orderItem of orderItems) {
-        const product = products.find((p) => p.slug === orderItem.productSlug);
-        if (product) {
-          lineItems.push({
-            price_data: {
-              currency: "sgd",
-              product_data: { name: product.name },
-              unit_amount: Math.round(product.price * 100),
-            },
-            quantity: orderItem.quantity,
-          });
-        }
-      }
-
-      const rule = deliveryRules.find((r) => r.slug === deliveryRuleSlug || r.method === deliveryMethod);
-      if (rule && Number(rule.fee) > 0) {
-        lineItems.push({
-          price_data: {
-            currency: "sgd",
-            product_data: { name: rule.title },
-            unit_amount: Math.round(Number(rule.fee) * 100),
-          },
-          quantity: 1,
-        });
-      }
-
-      const siteUrl = (process.env.CHILLI_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-      const stripe = getStripe();
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ["card", "paynow"],
-        mode: "payment",
-        line_items: lineItems,
-        customer_email: customerEmail,
-        metadata: { order_id: order.id, customer_phone: customerPhone },
-        success_url: `${siteUrl}/cart/thanks?session_id={CHECKOUT_SESSION_ID}&order_id=${encodeURIComponent(order.id)}`,
-        cancel_url: `${siteUrl}/cart`,
-      });
-
-      return NextResponse.redirect(session.url!, 303);
-    }
-
-    if (mode === "hosted") {
-      return NextResponse.redirect(
-        new URL(`/cart/thanks?mode=hosted&payment=paynow&order_id=${encodeURIComponent(order.id)}`, request.url),
-        303,
-      );
     }
   } catch (error) {
     return NextResponse.json(

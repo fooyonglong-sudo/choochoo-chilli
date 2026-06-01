@@ -47,9 +47,9 @@ export function getCheckoutPlan(mode: CheckoutMode = getCheckoutMode()): Checkou
     default:
       return {
         mode: "intent-only",
-        label: "Intent-only",
-        summary: "Orders are saved as purchase intent while the payment decision remains open.",
-        nextStep: "Choose the final payment path before wiring the next release.",
+        label: "Order first",
+        summary: "Orders are saved first. We will confirm delivery and payment manually after submission.",
+        nextStep: "We will contact you to confirm the order, delivery, and payment arrangement.",
       };
   }
 }

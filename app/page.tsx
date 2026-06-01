@@ -11,7 +11,7 @@ const traits = [
 const paths = [
   {
     title: "Home Made Chilli",
-    description: "Choose your jars, check stock, and go straight to PayLah checkout.",
+    description: "Choose your jars, check stock, and send an order request.",
     href: "/products",
     cta: "Shop chilli jars",
   },

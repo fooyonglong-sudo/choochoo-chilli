@@ -812,7 +812,7 @@ export async function createOrderIntent(input: OrderIntentInput) {
           delivery_rule_slug,
           delivery_rule_title,
           delivery_fee
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         returning id
       ),
       line_item as (
@@ -828,14 +828,14 @@ export async function createOrderIntent(input: OrderIntentInput) {
           items.quantity,
           coalesce((select price from products where slug = items.product_slug limit 1), 0)
         from order_row
-        cross join jsonb_to_recordset($14::jsonb) as items(product_slug text, quantity integer)
+        cross join jsonb_to_recordset($13::jsonb) as items(product_slug text, quantity integer)
         returning order_id
       ),
       stock_update as (
         update products
         set stock_quantity = products.stock_quantity - items.quantity,
             updated_at = now()
-        from jsonb_to_recordset($14::jsonb) as items(product_slug text, quantity integer)
+        from jsonb_to_recordset($13::jsonb) as items(product_slug text, quantity integer)
         where products.slug = items.product_slug
           and products.active = true
           and products.stock_quantity >= items.quantity
