@@ -1021,7 +1021,8 @@ export async function createNewsletterSubscription(input: NewsletterSubscription
      values ($1, $2, $3)
      on conflict (email) do update
      set name = excluded.name,
-         source = excluded.source
+         source = excluded.source,
+         created_at = now()
      returning id`,
     [input.email, input.name ?? "", input.source ?? "homepage"],
   );
@@ -1089,7 +1090,7 @@ export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from products where active = true`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from orders where created_at >= $1`, [adminRecordStartDate]),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from catering_enquiries where created_at >= $1`, [adminRecordStartDate]),
-      readRowsOrNull<{ count: string }>(`select count(*)::text as count from newsletter_subscribers where created_at >= $1`, [adminRecordStartDate]),
+      readRowsOrNull<{ count: string }>(`select count(*)::text as count from newsletter_subscribers`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from confirmation_outbox`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from analytics_events`),
       readRowsOrNull<{ count: string }>(`select count(*)::text as count from audit_events`),
@@ -1110,10 +1111,9 @@ export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {
       readRowsOrNull<{ email: string; name: string; created_at: string }>(`
         select email, name, created_at
         from newsletter_subscribers
-        where created_at >= $1
         order by created_at desc
         limit 1
-      `, [adminRecordStartDate]),
+      `),
       readRowsOrNull<{ recipient_email: string; template: string; status: string; created_at: string }>(`
         select recipient_email, template, status, created_at
         from confirmation_outbox
@@ -1260,10 +1260,9 @@ export async function listAdminSubscribers(limit = 20): Promise<AdminSubscriberR
   const rows = await query<AdminSubscriberRow>(
     `select id, email, name, source, created_at
      from newsletter_subscribers
-     where created_at >= $2
      order by created_at desc
      limit $1`,
-    [limit, adminRecordStartDate],
+    [limit],
   );
 
   return (rows ?? []).map(toSubscriberRecord);
