@@ -93,13 +93,36 @@ const foodGallery = [
 export default async function HomePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-      <section className="mx-auto max-w-6xl text-center">
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Food gallery</p>
+            <h1 className="mt-2 font-display text-4xl tracking-tight text-primary sm:text-5xl">Browse the menu pictures</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="/menu/home-cooked-food-menu.pdf"
+              download
+              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-primary shadow-sm ring-1 ring-[rgba(144,111,107,0.16)]"
+            >
+              <Download className="h-4 w-4" />
+              Download PDF
+            </a>
+            <Link href="/catering" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white">
+              Enquire catering
+            </Link>
+          </div>
+        </div>
+        <FoodCarousel items={foodGallery} />
+      </section>
+
+      <section className="mx-auto mt-14 max-w-6xl text-center">
         <div className="space-y-8">
           <div className="space-y-4">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">❤️ Our Story</p>
-            <h1 className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] tracking-tight text-primary sm:text-6xl lg:text-7xl">
+            <h2 className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] tracking-tight text-primary sm:text-6xl lg:text-7xl">
               At ChooChoo Chilli, everything begins with family.
-            </h1>
+            </h2>
             <p className="mx-auto max-w-4xl text-lg leading-8 text-surface-muted sm:text-xl">
               What started as a small recipe shared around the dinner table has grown into jars of chilli, hearty bento sets,
               and catering that bring comfort to homes and gatherings across Singapore.
@@ -119,10 +142,10 @@ export default async function HomePage() {
             <Link href="/products" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
               Home Made Chilli
             </Link>
-            <Link href="/menu" className="rounded-full bg-white px-7 py-4 text-base font-semibold text-primary shadow-sm ring-1 ring-[rgba(144,111,107,0.16)]">
+            <Link href="/menu" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
               Bento Sets Delivery
             </Link>
-            <Link href="/catering" className="rounded-full border border-[rgba(144,111,107,0.2)] bg-[#fff8f6] px-7 py-4 text-base font-semibold text-primary">
+            <Link href="/catering" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
               Catering
             </Link>
           </div>
@@ -161,29 +184,6 @@ export default async function HomePage() {
             </article>
           ))}
         </div>
-      </section>
-
-      <section className="mt-14">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Food gallery</p>
-            <h2 className="mt-2 font-display text-4xl tracking-tight text-primary">Browse the menu pictures</h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/menu/home-cooked-food-menu.pdf"
-              download
-              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-primary shadow-sm ring-1 ring-[rgba(144,111,107,0.16)]"
-            >
-              <Download className="h-4 w-4" />
-              Download PDF
-            </a>
-            <Link href="/catering" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white">
-              Enquire catering
-            </Link>
-          </div>
-        </div>
-        <FoodCarousel items={foodGallery} />
       </section>
 
       <section className="mt-14 rounded-[2rem] bg-white p-5 shadow-sm sm:p-6 lg:p-8">

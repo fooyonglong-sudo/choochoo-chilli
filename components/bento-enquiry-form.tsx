@@ -124,9 +124,16 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-primary">{set.title}</p>
-                        <p className="mt-1 text-xs leading-5 text-surface-muted line-clamp-2">
-                          {set.items.join(", ")}
-                        </p>
+                        <ul className="mt-2 grid gap-1 text-xs leading-5 text-surface-muted sm:grid-cols-2">
+                          {set.items.map((item) => (
+                            <li key={item} className="flex gap-2">
+                              <span aria-hidden="true" className="text-primary">
+                                •
+                              </span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
