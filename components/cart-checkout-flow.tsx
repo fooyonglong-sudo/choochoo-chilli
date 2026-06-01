@@ -38,7 +38,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
   const [deliverySlot, setDeliverySlot] = useState("9am - 11:59am");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
   const [notes, setNotes] = useState("");
-  const [pickupPointId, setPickupPointId] = useState("primary");
+  const [pickupPointId, setPickupPointId] = useState("edgedale");
   const [items, setItems] = useState<SelectedItem[]>(
     () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
   );
@@ -207,13 +207,76 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1</p>
-              <h2 className="mt-2 font-display text-3xl text-primary">Choose your chilli jars</h2>
-              <p className="mt-2 text-sm leading-6 text-surface-muted">Add jars first. Payment is not required now.</p>
+              <h2 className="mt-2 font-display text-3xl text-primary">Choose pickup or delivery</h2>
+              <p className="mt-2 text-sm leading-6 text-surface-muted">Choose how to receive your order, then add jars. Payment is not required now.</p>
             </div>
             <SummaryPill label="Subtotal" value={formatMoney(subtotal)} />
           </div>
 
           <div className="mt-6 grid gap-4">
+            <div className="grid gap-3 rounded-[1.5rem] bg-[#fbf4f1] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Receive your order</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {deliveryRules.map((rule) => {
+                  const active = deliveryMethod === rule.method;
+                  return (
+                    <button
+                      key={rule.slug}
+                      type="button"
+                      onClick={() => setDeliveryMethod(rule.method)}
+                      className={`rounded-[1.25rem] border px-4 py-4 text-left transition ${
+                        active
+                          ? "border-primary bg-white text-primary shadow-sm"
+                          : "border-[rgba(144,111,107,0.14)] bg-white/70 text-surface-muted"
+                      }`}
+                    >
+                      <p className="text-lg font-black">{rule.title}</p>
+                      <p className="mt-1 text-sm leading-6">{rule.description}</p>
+                      <p className="mt-3 text-sm font-semibold text-secondary">
+                        {rule.fee > 0 ? `${formatMoney(rule.fee)} fee` : "Free"} · minimum {formatMoney(rule.minOrder)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {deliveryMethod === "self-collection" ? (
+                <div className="rounded-[1.25rem] bg-white px-4 py-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Pickup point</p>
+                  <select
+                    value={pickupPointId}
+                    onChange={(event) => setPickupPointId(event.target.value)}
+                    className="mt-3 min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
+                  >
+                    {pickupOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedPickupPoint ? (
+                    <div className="mt-3 rounded-[1rem] border border-[rgba(144,111,107,0.14)] px-4 py-3 text-sm text-surface-muted">
+                      <p className="font-semibold text-primary">{selectedPickupPoint.label}</p>
+                      <p className="mt-1 whitespace-pre-line">{selectedPickupPoint.address}</p>
+                      <p className="mt-2">{selectedPickupPoint.times}</p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Choose jars</p>
+                <h3 className="mt-1 font-display text-2xl text-primary">Add items to basket</h3>
+              </div>
+              {deliveryMethod === "delivery" ? (
+                <p className="rounded-full bg-[#f6ebe8] px-4 py-2 text-sm font-semibold text-primary">
+                  Delivery minimum: {formatMoney(minimumOrder)}
+                </p>
+              ) : null}
+            </div>
+
             {products.map((product) => {
               const selected = items.find((item) => item.slug === product.slug);
               const soldOut = !product.available;
@@ -259,9 +322,9 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
             })}
           </div>
 
-          {!meetsMinimum && deliveryRule ? (
+          {!meetsMinimum && deliveryMethod === "delivery" && deliveryRule ? (
             <Notice>
-              Add {formatMoney(amountToMinimum)} more to meet the minimum for {deliveryRule.title}.
+              Delivery needs a minimum order of {formatMoney(minimumOrder)}. Add {formatMoney(amountToMinimum)} more, or choose self-collection.
             </Notice>
           ) : null}
 
@@ -276,7 +339,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
       {step === 2 ? (
         <section className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 2</p>
-          <h2 className="mt-2 font-display text-3xl text-primary">Delivery and contact details</h2>
+          <h2 className="mt-2 font-display text-3xl text-primary">Contact details</h2>
           <p className="mt-2 text-sm leading-6 text-surface-muted">No payment needed. We will confirm your order by WhatsApp.</p>
 
           <div className="mt-6 grid gap-4">
@@ -292,14 +355,6 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
               className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none"
             />
             <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Email address (optional)" type="email" className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
-
-            <select value={deliveryMethod} onChange={(event) => setDeliveryMethod(event.target.value as DeliveryRule["method"])} className="min-h-14 rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none">
-              {deliveryRules.map((rule) => (
-                <option key={rule.slug} value={rule.method}>
-                  {rule.title} ({formatMoney(rule.fee)})
-                </option>
-              ))}
-            </select>
 
             {deliveryMethod === "delivery" ? (
               <>
@@ -325,25 +380,16 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
                   </label>
                 </div>
               </>
-            ) : (
-              <div className="rounded-[1.5rem] bg-white/70 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Pickup point</p>
-                <select value={pickupPointId} onChange={(event) => setPickupPointId(event.target.value)} className="mt-3 min-h-14 w-full rounded-full border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none">
-                  {pickupOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {selectedPickupPoint ? (
-                  <div className="mt-3 rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-3 text-sm text-surface-muted">
-                    <p className="font-semibold text-primary">{selectedPickupPoint.label}</p>
-                    {selectedPickupPoint.address ? <p className="mt-1 whitespace-pre-line">{selectedPickupPoint.address}</p> : null}
-                    {selectedPickupPoint.times ? <p className="mt-2">Collection time: {selectedPickupPoint.times}</p> : null}
-                  </div>
-                ) : null}
+            ) : null}
+
+            {deliveryMethod === "self-collection" && selectedPickupPoint ? (
+              <div className="rounded-[1.5rem] bg-white/70 p-4 text-sm leading-6 text-surface-muted">
+                <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Pickup selected in Step 1</p>
+                <p className="mt-2 font-semibold text-primary">{selectedPickupPoint.label}</p>
+                <p>{selectedPickupPoint.address}</p>
+                <p>{selectedPickupPoint.times}</p>
               </div>
-            )}
+            ) : null}
 
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} placeholder="Special instructions or additional notes" className="rounded-[1.5rem] border border-[rgba(144,111,107,0.22)] bg-white px-5 py-4 text-base outline-none" />
           </div>
