@@ -784,8 +784,8 @@ export async function createOrderIntent(input: OrderIntentInput) {
     const deliveryFee = Number(deliveryRule?.fee ?? 0);
     const computedSubtotalRows = await client.query<{ subtotal: string }>(
       `select coalesce(sum(p.price * items.quantity), 0)::text as subtotal
-       from jsonb_to_recordset($1::jsonb) as items(product_slug text, quantity integer)
-       join products p on p.slug = items.product_slug`,
+       from jsonb_to_recordset($1::jsonb) as items("productSlug" text, quantity integer)
+       join products p on p.slug = items."productSlug"`,
       [JSON.stringify(items)],
     );
     const computedSubtotal = Number(computedSubtotalRows.rows?.[0]?.subtotal ?? 0);
@@ -824,19 +824,19 @@ export async function createOrderIntent(input: OrderIntentInput) {
         )
         select
           order_row.id,
-          items.product_slug,
+          items."productSlug",
           items.quantity,
-          coalesce((select price from products where slug = items.product_slug limit 1), 0)
+          coalesce((select price from products where slug = items."productSlug" limit 1), 0)
         from order_row
-        cross join jsonb_to_recordset($13::jsonb) as items(product_slug text, quantity integer)
+        cross join jsonb_to_recordset($13::jsonb) as items("productSlug" text, quantity integer)
         returning order_id
       ),
       stock_update as (
         update products
         set stock_quantity = products.stock_quantity - items.quantity,
             updated_at = now()
-        from jsonb_to_recordset($13::jsonb) as items(product_slug text, quantity integer)
-        where products.slug = items.product_slug
+        from jsonb_to_recordset($13::jsonb) as items("productSlug" text, quantity integer)
+        where products.slug = items."productSlug"
           and products.active = true
           and products.stock_quantity >= items.quantity
         returning products.slug

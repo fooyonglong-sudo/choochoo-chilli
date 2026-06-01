@@ -71,22 +71,29 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
   const submittedEmail = customerEmail.trim() || `${customerPhone || "lead"}@choochoochilli.local`;
 
   const pickupOptions = useMemo(() => {
-    const options: Array<{ id: string; label: string; address: string; times: string }> = [];
-    options.push({
-      id: "primary",
-      label: siteSettings.pickup_primary_name?.trim() || "Main pickup point",
-      address: siteSettings.pickup_primary_address?.trim() || "",
-      times: siteSettings.pickup_primary_times?.trim() || "",
-    });
-
-    if (siteSettings.pickup_secondary_enabled === "true") {
-      options.push({
-        id: "secondary",
-        label: siteSettings.pickup_secondary_name?.trim() || "Second pickup point",
-        address: siteSettings.pickup_secondary_address?.trim() || "",
-        times: siteSettings.pickup_secondary_times?.trim() || "",
-      });
-    }
+    const configuredPrimaryName = siteSettings.pickup_primary_name?.trim();
+    const configuredPrimaryAddress = siteSettings.pickup_primary_address?.trim();
+    const configuredPrimaryTimes = siteSettings.pickup_primary_times?.trim();
+    const options: Array<{ id: string; label: string; address: string; times: string }> = [
+      {
+        id: "edgedale",
+        label: configuredPrimaryName && configuredPrimaryName !== "Main pickup point" ? configuredPrimaryName : "Blk 133 EdgeDale Plains",
+        address: configuredPrimaryAddress || "Blk 133 EdgeDale Plains, Singapore 820133",
+        times: configuredPrimaryTimes || "Timing to be confirmed by WhatsApp",
+      },
+      {
+        id: "northshore",
+        label: "Blk 433B Northshore Drive",
+        address: "Blk 433B Northshore Drive",
+        times: "Timing to be confirmed by WhatsApp",
+      },
+      {
+        id: "punggol-coast",
+        label: "Punggol Coast MRT Station",
+        address: "Punggol Coast MRT Station",
+        times: "Timing to be confirmed by WhatsApp",
+      },
+    ];
 
     return options;
   }, [siteSettings]);
