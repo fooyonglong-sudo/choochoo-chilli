@@ -146,8 +146,7 @@ export default async function HomePage() {
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Home Made Chilli</p>
             <h2 className="mt-2 font-display text-4xl tracking-tight text-primary">Small-batch jars for everyday meals.</h2>
             <p className="mt-4 max-w-xl leading-7 text-surface-muted">
-              Choose Sambal, Belacan, HaeBeeHiam, or Thai Spicy Chilli, then head straight to cart. The jar page keeps
-              small and large options clear so ordering stays simple.
+              Choose Sambal, Belacan, HaeBeeHiam, or Thai Spicy Chilli, then head straight to cart.
             </p>
             <Link href="/products" className="mt-6 inline-flex min-h-14 items-center rounded-full bg-primary px-6 text-base font-semibold text-white">
               Shop chilli jars
