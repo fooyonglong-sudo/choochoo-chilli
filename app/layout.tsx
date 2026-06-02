@@ -7,12 +7,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.choochoochilli.com"),
   title: {
-    default: "ChooChoo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
-    template: "%s | ChooChoo Chilli",
+    default: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
+    template: "%s | Choo Choo Chilli",
   },
   description:
-    "Homemade chilli jars, bento sets, and catering in Singapore. Order ChooChoo Chilli online for family meals, gatherings, and small-batch chilli.",
-  applicationName: "ChooChoo Chilli",
+    "Homemade chilli jars, bento sets, and catering in Singapore. Order Choo Choo Chilli online for family meals, gatherings, and small-batch chilli.",
+  applicationName: "Choo Choo Chilli",
   alternates: {
     canonical: "/",
   },
@@ -26,8 +26,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://www.choochoochilli.com",
-    siteName: "ChooChoo Chilli",
-    title: "ChooChoo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
+    siteName: "Choo Choo Chilli",
+    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
     description:
       "Homemade chilli jars, bento sets, and catering in Singapore for family meals, gatherings, and celebrations.",
     images: [
@@ -35,13 +35,13 @@ export const metadata: Metadata = {
         url: "/menu/gallery/52_Nasi_Lemak_Bento.jpeg",
         width: 1200,
         height: 900,
-        alt: "ChooChoo Chilli homemade bento set",
+        alt: "Choo Choo Chilli homemade bento set",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ChooChoo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
+    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
     description: "Homemade chilli jars, bento sets, and catering in Singapore.",
     images: ["/menu/gallery/52_Nasi_Lemak_Bento.jpeg"],
   },
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
 const businessJsonLd = {
   "@context": "https://schema.org",
   "@type": "FoodEstablishment",
-  name: "ChooChoo Chilli",
+  name: "Choo Choo Chilli",
   url: "https://www.choochoochilli.com",
   logo: "https://www.choochoochilli.com/icon.svg",
   image: "https://www.choochoochilli.com/menu/gallery/52_Nasi_Lemak_Bento.jpeg",

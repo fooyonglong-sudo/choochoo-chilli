@@ -39,7 +39,7 @@ export function SiteShell({
       <footer className="border-t border-[rgba(144,111,107,0.12)] bg-[#f5eae6]">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-3 lg:px-8">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-secondary">ChooChoo Chilli</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.3em] text-secondary">Choo Choo Chilli</p>
             <p className="mt-3 max-w-sm text-sm leading-6 text-surface-muted">
               Homemade chilli jars, bento delivery, and catering with a warm editorial storefront.
             </p>

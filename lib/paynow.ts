@@ -8,7 +8,7 @@ export type PayNowConfig = {
 
 export function getPayNowConfig(): PayNowConfig {
   return {
-    merchantName: process.env.CHILLI_PAYNOW_NAME?.trim() || "ChooChoo Chilli",
+    merchantName: process.env.CHILLI_PAYNOW_NAME?.trim() || "Choo Choo Chilli",
     merchantProxy: process.env.CHILLI_PAYNOW_PROXY?.trim() || "",
     proxyType: process.env.CHILLI_PAYNOW_PROXY_TYPE?.trim() || "uen",
     referencePrefix: process.env.CHILLI_PAYNOW_REFERENCE_PREFIX?.trim() || "CC",

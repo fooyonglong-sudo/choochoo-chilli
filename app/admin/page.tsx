@@ -140,7 +140,7 @@ export default async function AdminPage({
       <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-3xl items-center px-4 py-16 sm:px-6 lg:px-8">
         <div className="w-full rounded-[2rem] bg-white p-8 shadow-sm sm:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Admin</p>
-          <h1 className="mt-2 font-display text-5xl tracking-tight">ChooChoo Chilli — Operations</h1>
+          <h1 className="mt-2 font-display text-5xl tracking-tight">Choo Choo Chilli — Operations</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-surface-muted">
             Log in to review orders, enquiries, and newsletter signups.
           </p>
@@ -213,7 +213,7 @@ export default async function AdminPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Admin</p>
-          <h1 className="mt-2 font-display text-4xl tracking-tight">ChooChoo Chilli — Operations</h1>
+          <h1 className="mt-2 font-display text-4xl tracking-tight">Choo Choo Chilli — Operations</h1>
           <p className="mt-2 text-base leading-7 text-surface-muted">Your orders and enquiries tracker.</p>
         </div>
         <form action="/api/admin/logout" method="post">

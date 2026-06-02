@@ -1,6 +1,6 @@
 # Chilli Commerce Database
 
-Dedicated Postgres schema for the ChooChoo Chilli storefront.
+Dedicated Postgres schema for the Choo Choo Chilli storefront.
 
 ## Local bootstrap
 

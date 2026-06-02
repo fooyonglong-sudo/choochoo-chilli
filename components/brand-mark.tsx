@@ -17,7 +17,7 @@ export function BrandMark() {
         </svg>
       </span>
       <span className="flex flex-col leading-none">
-        <span className="text-base font-black tracking-tight sm:text-xl">ChooChoo Chilli</span>
+        <span className="text-base font-black tracking-tight sm:text-xl">Choo Choo Chilli</span>
         <span className="text-[10px] font-semibold uppercase tracking-[0.32em] text-secondary sm:text-xs">
           Homemade with passion
         </span>

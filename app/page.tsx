@@ -100,7 +100,7 @@ export default async function HomePage() {
           <div className="space-y-4">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">❤️ Our Story</p>
             <h2 className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] tracking-tight text-primary sm:text-6xl lg:text-7xl">
-              At ChooChoo Chilli, everything begins with family.
+              At Choo Choo Chilli, everything begins with family.
             </h2>
             <p className="mx-auto max-w-4xl text-lg leading-8 text-surface-muted sm:text-xl">
               What started as a small recipe shared around the dinner table has grown into jars of chilli, hearty bento sets,
@@ -113,7 +113,7 @@ export default async function HomePage() {
             </p>
             <p className="mx-auto max-w-4xl text-base leading-7 text-surface-muted sm:text-lg">
               Whether you’re picking up a jar for your kitchen, ordering a bento for lunch, or planning a celebration,
-              ChooChoo Chilli is here to serve warmth, flavor, and a touch of home.
+              Choo Choo Chilli is here to serve warmth, flavor, and a touch of home.
             </p>
           </div>
 

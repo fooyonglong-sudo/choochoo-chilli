@@ -510,8 +510,8 @@ function orderConfirmationDraft(input: OrderIntentInput, orderId: string, orderS
     sourceId: orderId,
     template: "order_confirmation",
     subject: isPaymentPending
-      ? "Your ChooChoo Chilli PayNow checkout is ready"
-      : "Your ChooChoo Chilli order request is queued",
+      ? "Your Choo Choo Chilli PayNow checkout is ready"
+      : "Your Choo Choo Chilli order request is queued",
     preview: isPaymentPending
       ? `We received your order request for ${input.customerName}. Complete the PayNow checkout using reference ${paymentReference}.`
       : `We received your order request for ${input.customerName}. The kitchen review step is next.`,
@@ -534,7 +534,7 @@ function enquiryConfirmationDraft(input: CateringEnquiryInput, enquiryId: string
     sourceKind: "enquiry",
     sourceId: enquiryId,
     template: "enquiry_confirmation",
-    subject: "Your ChooChoo Chilli catering enquiry is queued",
+    subject: "Your Choo Choo Chilli catering enquiry is queued",
     preview: `We received your catering enquiry for ${input.eventDate} and will review the details next.`,
     payload: {
       customerName: input.customerName,
@@ -553,7 +553,7 @@ function newsletterConfirmationDraft(input: NewsletterSubscriptionInput, subscri
     sourceKind: "newsletter",
     sourceId: subscriptionId,
     template: "newsletter_confirmation",
-    subject: "You’re on the ChooChoo Chilli updates list",
+    subject: "You’re on the Choo Choo Chilli updates list",
     preview: `We have queued an updates confirmation for ${input.email}.`,
     payload: {
       email: input.email,

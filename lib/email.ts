@@ -18,7 +18,7 @@ function emailWrapper(body: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ChooChoo Chilli</title>
+<title>Choo Choo Chilli</title>
 </head>
 <body style="margin:0;padding:0;background:#fdf4ef;font-family:'Helvetica Neue',Arial,sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#fdf4ef;padding:32px 0;">
@@ -29,7 +29,7 @@ function emailWrapper(body: string): string {
       <tr>
         <td style="background:linear-gradient(135deg,#8b2e1e 0%,#a84232 100%);padding:36px 40px;text-align:center;">
           <p style="margin:0 0 6px;font-size:28px;letter-spacing:1px;">🌶️</p>
-          <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:900;letter-spacing:3px;text-transform:uppercase;">ChooChoo Chilli</h1>
+          <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:900;letter-spacing:3px;text-transform:uppercase;">Choo Choo Chilli</h1>
           <p style="margin:6px 0 0;color:#e8b5a0;font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;">Homemade with Passion</p>
         </td>
       </tr>
@@ -55,7 +55,7 @@ function emailWrapper(body: string): string {
       <!-- Footer -->
       <tr>
         <td style="background:#f9ede8;padding:20px 40px;text-align:center;border-top:1px solid rgba(144,111,107,0.1);">
-          <p style="margin:0;font-size:11px;color:#a0726a;">This is a confirmation email from ChooChoo Chilli.</p>
+          <p style="margin:0;font-size:11px;color:#a0726a;">This is a confirmation email from Choo Choo Chilli.</p>
           <p style="margin:4px 0 0;font-size:11px;color:#a0726a;">Please do not reply to this email.</p>
         </td>
       </tr>
@@ -147,9 +147,9 @@ export async function sendOrderConfirmation(data: OrderEmailData): Promise<void>
   `;
 
   await transporter.sendMail({
-    from: `"ChooChoo Chilli" <${FROM_ADDRESS}>`,
+    from: `"Choo Choo Chilli" <${FROM_ADDRESS}>`,
     to: data.customerEmail,
-    subject: `Order confirmed — ${data.orderNumber} | ChooChoo Chilli`,
+    subject: `Order confirmed — ${data.orderNumber} | Choo Choo Chilli`,
     html: emailWrapper(body),
   });
 }
@@ -182,9 +182,9 @@ export async function sendEnquiryConfirmation(data: EnquiryEmailData): Promise<v
   `;
 
   await transporter.sendMail({
-    from: `"ChooChoo Chilli" <${FROM_ADDRESS}>`,
+    from: `"Choo Choo Chilli" <${FROM_ADDRESS}>`,
     to: data.customerEmail,
-    subject: `Enquiry received — ${data.enquiryNumber} | ChooChoo Chilli`,
+    subject: `Enquiry received — ${data.enquiryNumber} | Choo Choo Chilli`,
     html: emailWrapper(body),
   });
 }
