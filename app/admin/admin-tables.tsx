@@ -60,6 +60,12 @@ function parseEnquiryPhone(message: string) {
   return match?.[1] ?? "—";
 }
 
+function buildWhatsAppUrl(phone: string | null | undefined) {
+  const digits = phone?.replace(/\D+/g, "") ?? "";
+  if (!digits) return null;
+  return `https://wa.me/${digits}`;
+}
+
 function parseDeliveryAddress(message: string) {
   const match = message.match(/(?:Delivery address|Address):\s*([^\n]+)/i);
   return match?.[1]?.trim() ?? "—";
@@ -107,6 +113,17 @@ function Td({ children, className = "" }: { children: React.ReactNode; className
     <td className={`border-b border-[rgba(144,111,107,0.08)] px-3 py-3 align-top text-sm leading-5 text-primary ${className}`}>
       {children}
     </td>
+  );
+}
+
+function WhatsAppIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M16 3.4A12.5 12.5 0 0 0 5.2 22.2L3.6 28.6l6.6-1.5A12.5 12.5 0 1 0 16 3.4Zm0 22.5c-2 0-3.9-.6-5.5-1.6l-.5-.3-3.2.8.8-3.1-.3-.5A10 10 0 1 1 16 25.9Zm5.7-7.5c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2.1-.4 0-.6-.1-.2-.7-1.7-1-2.3-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.3 3.4 1.4 3.6c.2.2 2.5 3.8 6.1 5.3.9.4 1.5.6 2 .7.9.3 1.7.2 2.3.1.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4Z"
+      />
+    </svg>
   );
 }
 
@@ -171,6 +188,7 @@ export function OrdersTable({
               <Th>Date</Th>
               <Th>Name</Th>
               <Th>Phone</Th>
+              <Th>WhatsApp</Th>
               <Th>Email</Th>
               <Th>Payment</Th>
               <Th>Amount</Th>
@@ -188,6 +206,7 @@ export function OrdersTable({
               );
               const total = subtotal + (order.deliveryFee ?? 0);
               const isNew = normalizedStatus === "new";
+              const whatsAppUrl = buildWhatsAppUrl(order.customerPhone);
 
               return (
                 <tr key={order.id} className={isNew ? "bg-[#fff8f4]" : "bg-white hover:bg-[#fdf6f3]"}>
@@ -200,6 +219,22 @@ export function OrdersTable({
                   <Td className="font-semibold">{order.customerName}</Td>
                   <Td>
                     <strong className="font-bold">{order.customerPhone || "—"}</strong>
+                  </Td>
+                  <Td>
+                    {whatsAppUrl ? (
+                      <a
+                        href={whatsAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`WhatsApp ${order.customerName}`}
+                        aria-label={`WhatsApp ${order.customerName}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:bg-[#1fb456] focus:outline-none focus:ring-2 focus:ring-[#25D366] focus:ring-offset-2"
+                      >
+                        <WhatsAppIcon className="h-5 w-5" />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-surface-muted">—</span>
+                    )}
                   </Td>
                   <Td className="text-xs text-surface-muted">{order.customerEmail}</Td>
                   <Td>
