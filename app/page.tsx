@@ -8,27 +8,6 @@ const traits = [
   { title: "100% Passion", body: "Warm, personal cooking that feels like home on every plate." },
 ];
 
-const paths = [
-  {
-    title: "Home Made Chilli",
-    description: "Choose your jars, check stock, and send an order request.",
-    href: "/products",
-    cta: "Shop chilli jars",
-  },
-  {
-    title: "Bento Sets Delivery",
-    description: "Choose a set, quantity, delivery date, and dietary details in one simple enquiry.",
-    href: "/menu",
-    cta: "Browse bento sets",
-  },
-  {
-    title: "Catering",
-    description: "Pick dishes from the PDF menu, tell us the pax, and submit a clear enquiry.",
-    href: "/catering",
-    cta: "Enquire catering",
-  },
-];
-
 const foodGallery = [
   "01_Pen_Cai_Prosperity_Pot.png",
   "02_Stewed_Duck_Sea_Cucumber_Mushrooms_Abalone.png",
@@ -158,31 +137,6 @@ export default async function HomePage() {
               </article>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className="mt-14 rounded-[2rem] bg-white p-5 shadow-sm sm:p-6 lg:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Simple ordering</p>
-            <h2 className="mt-2 font-display text-4xl tracking-tight text-primary">Three ways to buy</h2>
-          </div>
-          <p className="max-w-md text-sm leading-6 text-surface-muted">Keep the journey obvious: jars, bento delivery, and catering.</p>
-        </div>
-        <div className="mt-6 grid gap-5 lg:grid-cols-3">
-          {paths.map((path) => (
-            <article key={path.title} className="rounded-[1.75rem] bg-[#f8ede8] p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Order path</p>
-              <h3 className="mt-2 font-display text-3xl text-primary">{path.title}</h3>
-              <p className="mt-3 text-sm leading-7 text-surface-muted">{path.description}</p>
-              <Link
-                href={path.href}
-                className="mt-6 inline-flex min-h-14 items-center rounded-full bg-primary px-6 text-base font-semibold text-white"
-              >
-                {path.cta}
-              </Link>
-            </article>
-          ))}
         </div>
       </section>
 

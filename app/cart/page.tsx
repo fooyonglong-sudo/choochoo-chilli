@@ -15,9 +15,7 @@ export default async function CartPage({
   const initialItems =
     addParam && products.find((product) => product.slug === addParam)
       ? [{ slug: addParam, quantity: 1 }]
-      : products[0]
-        ? [{ slug: products[0].slug, quantity: 1 }]
-        : [];
+      : [];
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
@@ -26,7 +24,13 @@ export default async function CartPage({
       <p className="mt-4 max-w-2xl text-lg leading-8 text-surface-muted">
         Order first. No payment is needed now. We will confirm details with you after the request is sent.
       </p>
-      <CartCheckoutFlow products={products} deliveryRules={deliveryRules} initialItems={initialItems} siteSettings={siteSettings} />
+      <CartCheckoutFlow
+        products={products}
+        deliveryRules={deliveryRules}
+        initialItems={initialItems}
+        siteSettings={siteSettings}
+        shouldCleanAddParam={Boolean(addParam)}
+      />
     </div>
   );
 }

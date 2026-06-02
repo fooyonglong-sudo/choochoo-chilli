@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Menu } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -20,9 +20,6 @@ export function SiteShell({
     <div className="min-h-screen bg-surface text-surface-ink">
       <header className="sticky top-0 z-40 border-b border-[rgba(144,111,107,0.12)] bg-[rgba(255,248,246,0.94)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <button className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[rgba(144,111,107,0.2)] bg-white text-primary shadow-sm lg:hidden">
-            <Menu className="h-5 w-5" />
-          </button>
           <BrandMark />
           <div className="h-12 w-12" aria-hidden="true" />
         </div>

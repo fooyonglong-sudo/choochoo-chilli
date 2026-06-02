@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { Product } from "@/lib/catalog";
 import type { DeliveryRule } from "@/lib/delivery";
@@ -20,6 +20,7 @@ type CartCheckoutFlowProps = {
   deliveryRules: DeliveryRule[];
   initialItems?: SelectedItem[];
   siteSettings?: Record<string, string>;
+  shouldCleanAddParam?: boolean;
 };
 
 const stepLabels: Record<CheckoutStep, string> = {
@@ -28,7 +29,13 @@ const stepLabels: Record<CheckoutStep, string> = {
   3: "Review",
 };
 
-export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSettings = {} }: CartCheckoutFlowProps) {
+export function CartCheckoutFlow({
+  products,
+  deliveryRules,
+  initialItems,
+  siteSettings = {},
+  shouldCleanAddParam = false,
+}: CartCheckoutFlowProps) {
   const [step, setStep] = useState<CheckoutStep>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -36,15 +43,21 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliverySlot, setDeliverySlot] = useState("9am - 11:59am");
-  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"]>(deliveryRules[0]?.method ?? "delivery");
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryRule["method"] | "">("");
   const [notes, setNotes] = useState("");
   const [pickupPointId, setPickupPointId] = useState("edgedale");
-  const [items, setItems] = useState<SelectedItem[]>(
-    () => initialItems ?? (products[0] ? [{ slug: products[0].slug, quantity: 1 }] : []),
-  );
+  const [items, setItems] = useState<SelectedItem[]>(() => initialItems ?? []);
+
+  useEffect(() => {
+    if (!shouldCleanAddParam || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("add")) return;
+    url.searchParams.delete("add");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [shouldCleanAddParam]);
 
   const deliveryRule = useMemo(
-    () => deliveryRules.find((rule) => rule.method === deliveryMethod) ?? deliveryRules[0],
+    () => (deliveryMethod ? deliveryRules.find((rule) => rule.method === deliveryMethod) : undefined),
     [deliveryMethod, deliveryRules],
   );
 
@@ -62,8 +75,8 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
   const availableSelections = selectedProducts.filter((product) => product.available);
   const unavailableSelections = selectedProducts.filter((product) => !product.available);
   const subtotal = availableSelections.reduce((total, product) => total + product.price * product.quantity, 0);
-  const deliveryFee = Number(deliveryRule?.fee ?? 0);
-  const minimumOrder = Number(deliveryRule?.minOrder ?? 0);
+  const deliveryFee = deliveryMethod === "delivery" ? Number(deliveryRule?.fee ?? 0) : 0;
+  const minimumOrder = deliveryMethod === "delivery" ? Number(deliveryRule?.minOrder ?? 0) : 0;
   const total = subtotal + deliveryFee;
   const meetsMinimum = subtotal >= minimumOrder;
   const amountToMinimum = Math.max(minimumOrder - subtotal, 0);
@@ -123,7 +136,7 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
           .filter(Boolean)
           .join("\n");
 
-  const basketValid = submissionItems.length > 0 && meetsMinimum;
+  const basketValid = submissionItems.length > 0 && Boolean(deliveryMethod) && meetsMinimum;
   const detailsValid = Boolean(
     customerName &&
       isValidSingaporePhone(customerPhone) &&
@@ -173,18 +186,6 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
       <input type="hidden" name="delivery_rule_slug" value={deliveryRule?.slug ?? ""} />
       <input type="hidden" name="notes" value={compiledNotes} />
 
-      <FloatingCartSummary
-        subtotal={subtotal}
-        deliveryFee={deliveryFee}
-        total={total}
-        minimumOrder={minimumOrder}
-        amountToMinimum={amountToMinimum}
-        meetsMinimum={meetsMinimum}
-        deliveryMethod={deliveryMethod}
-        deliveryTitle={deliveryRule?.title ?? "Delivery"}
-        pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
-      />
-
       <div className="mb-6 rounded-[2rem] bg-white p-4 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-3">
           {([1, 2, 3] as const).map((s) => {
@@ -220,7 +221,10 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1</p>
               <h2 className="mt-2 font-display text-3xl text-primary">Choose pickup or delivery</h2>
-              <p className="mt-2 text-sm leading-6 text-surface-muted">Choose how to receive your order, then add jars. Payment is not required now.</p>
+              <p className="mt-2 text-sm leading-6 text-surface-muted">
+                Choose how to receive your order, then add jars. Delivery needs a minimum spend of{" "}
+                {formatMoney(Number(deliveryRules.find((rule) => rule.method === "delivery")?.minOrder ?? 35))}. Payment is not required now.
+              </p>
             </div>
             <SummaryPill label="Subtotal" value={formatMoney(subtotal)} />
           </div>
@@ -334,11 +338,25 @@ export function CartCheckoutFlow({ products, deliveryRules, initialItems, siteSe
             })}
           </div>
 
+          <BasketCalculator
+            subtotal={subtotal}
+            deliveryFee={deliveryFee}
+            total={total}
+            minimumOrder={minimumOrder}
+            amountToMinimum={amountToMinimum}
+            meetsMinimum={meetsMinimum}
+            deliveryMethod={deliveryMethod}
+            deliveryTitle={deliveryRule?.title ?? "Delivery"}
+            pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
+          />
+
           {!meetsMinimum && deliveryMethod === "delivery" && deliveryRule ? (
             <Notice>
               Delivery needs a minimum order of {formatMoney(minimumOrder)}. Add {formatMoney(amountToMinimum)} more, or choose self-collection.
             </Notice>
           ) : null}
+
+          {!deliveryMethod ? <Notice>Please choose delivery or self-collection before continuing.</Notice> : null}
 
           <StepActions>
             <button type="button" disabled={!basketValid} onClick={() => goToStep(2)} className="min-h-14 rounded-full bg-primary px-6 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
@@ -545,7 +563,7 @@ function SummaryLine({ label, value, strong = false }: { label: string; value: s
   );
 }
 
-function FloatingCartSummary({
+function BasketCalculator({
   subtotal,
   deliveryFee,
   total,
@@ -562,28 +580,32 @@ function FloatingCartSummary({
   minimumOrder: number;
   amountToMinimum: number;
   meetsMinimum: boolean;
-  deliveryMethod: DeliveryRule["method"];
+  deliveryMethod: DeliveryRule["method"] | "";
   deliveryTitle: string;
   pickupLabel: string;
 }) {
   const deliverySelected = deliveryMethod === "delivery";
+  const pickupSelected = deliveryMethod === "self-collection";
   const progress = minimumOrder > 0 ? Math.min((subtotal / minimumOrder) * 100, 100) : 100;
 
   return (
-    <aside className="sticky top-3 z-30 mb-4 rounded-[1.5rem] border border-[rgba(144,111,107,0.16)] bg-white/95 p-4 shadow-lg backdrop-blur lg:ml-auto lg:max-w-sm">
+    <aside className="mt-6 rounded-[1.5rem] border border-[rgba(144,111,107,0.16)] bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-secondary">Basket calculator</p>
           <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
         </div>
         <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-xs font-semibold text-primary">
-          {deliverySelected ? "Delivery" : "Pickup"}
+          {deliverySelected ? "Delivery" : pickupSelected ? "Pickup" : "Choose method"}
         </span>
       </div>
 
       <div className="mt-3 grid gap-2 text-sm text-surface-muted">
         <SummaryLine label="Subtotal" value={formatMoney(subtotal)} />
-        <SummaryLine label={deliverySelected ? deliveryTitle : pickupLabel} value={formatMoney(deliverySelected ? deliveryFee : 0)} />
+        <SummaryLine
+          label={deliverySelected ? deliveryTitle : pickupSelected ? pickupLabel : "Delivery or pickup"}
+          value={formatMoney(deliverySelected ? deliveryFee : 0)}
+        />
       </div>
 
       {deliverySelected ? (
@@ -598,9 +620,13 @@ function FloatingCartSummary({
           </p>
           <p className="mt-1 text-xs text-surface-muted">Minimum order for delivery is {formatMoney(minimumOrder)}.</p>
         </div>
-      ) : (
+      ) : pickupSelected ? (
         <p className="mt-4 rounded-[1rem] bg-[#f6ebe8] px-3 py-2 text-sm font-semibold text-primary">
           Self-collection has no minimum order.
+        </p>
+      ) : (
+        <p className="mt-4 rounded-[1rem] bg-[#f6ebe8] px-3 py-2 text-sm font-semibold text-primary">
+          Choose delivery or self-collection before continuing.
         </p>
       )}
     </aside>
