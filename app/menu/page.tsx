@@ -1,4 +1,4 @@
-import { BENTO_DELIVERY_MINIMUM_SETS, festiveBentoSets } from "@/lib/menu";
+import { bentoMinimumSettingKey, festiveBentoSets, parseBentoMinimumOrder } from "@/lib/menu";
 import { BentoEnquiryForm } from "@/components/bento-enquiry-form";
 import { getSiteSettings } from "@/lib/chilli-data";
 
@@ -11,6 +11,15 @@ export default async function MenuPage() {
       settings[`bento_price_${set.slug}`] ?? set.price,
     ]),
   );
+  const bentoMinimumOrders = Object.fromEntries(
+    festiveBentoSets.map((set) => [
+      set.slug,
+      parseBentoMinimumOrder(settings[bentoMinimumSettingKey(set.slug)], set.minimumOrder),
+    ]),
+  );
+  const minimumSummary = festiveBentoSets
+    .map((set) => `${set.title}: ${bentoMinimumOrders[set.slug]}`)
+    .join(" · ");
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -21,7 +30,7 @@ export default async function MenuPage() {
             Bento sets delivered to your door.
           </h1>
           <p className="max-w-2xl text-lg leading-8 text-surface-muted">
-            Choose from our bento sets. Minimum order is {BENTO_DELIVERY_MINIMUM_SETS} sets for delivery. Fill in your details and we will confirm your order via WhatsApp.
+            Choose from our bento sets. Each set has its own minimum order for delivery. Fill in your details and we will confirm your order via WhatsApp.
           </p>
         </div>
 
@@ -32,7 +41,7 @@ export default async function MenuPage() {
               <h2 className="mt-2 font-display text-4xl tracking-tight text-primary">Our bento sets</h2>
             </div>
             <span className="text-sm text-surface-muted">
-              {festiveBentoSets.length} sets available · Minimum {BENTO_DELIVERY_MINIMUM_SETS} sets
+              {festiveBentoSets.length} sets available · Minimums by set
             </span>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -54,6 +63,9 @@ export default async function MenuPage() {
                       {bentoPrices[set.slug]}
                     </span>
                   </div>
+                  <p className="mt-3 rounded-full bg-[#fcf4f1] px-4 py-2 text-sm font-semibold text-primary">
+                    Minimum order: {bentoMinimumOrders[set.slug]} sets
+                  </p>
                   <ul className="mt-4 space-y-2 text-sm leading-6 text-surface-muted">
                     {set.items.map((item) => (
                       <li key={item}>• {item}</li>
@@ -69,9 +81,9 @@ export default async function MenuPage() {
       <div id="enquiry" className="mt-16 rounded-[2rem] bg-[#f5e3dc] p-6 sm:p-8">
         <h2 className="font-display text-3xl text-primary">Order bento sets</h2>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-surface-muted">
-          Mix and match your sets, fill in your delivery details, and flag any dietary restrictions. Minimum order is {BENTO_DELIVERY_MINIMUM_SETS} sets for delivery. We will confirm via WhatsApp.
+          Mix and match your sets, fill in your delivery details, and flag any dietary restrictions. Minimums: {minimumSummary}. We will confirm via WhatsApp.
         </p>
-        <BentoEnquiryForm bentoPrices={bentoPrices} />
+        <BentoEnquiryForm bentoPrices={bentoPrices} bentoMinimumOrders={bentoMinimumOrders} />
       </div>
     </div>
   );

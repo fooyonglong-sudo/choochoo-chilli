@@ -11,7 +11,7 @@ import {
   listAdminProducts,
   listAdminSubscribers,
 } from "@/lib/chilli-data";
-import { festiveBentoSets } from "@/lib/menu";
+import { bentoMinimumSettingKey, festiveBentoSets, parseBentoMinimumOrder } from "@/lib/menu";
 
 const orderStatuses = ["new", "prepared", "completed"];
 const enquiryStatuses = ["new", "prepared", "completed"];
@@ -415,22 +415,42 @@ export default async function AdminPage({
           </AdminPanel>
 
           <div className="grid gap-6">
-            <AdminPanel title="Bento set prices" description="Change the price shown on the bento order form. Format: $13.50" count={festiveBentoSets.length}>
+            <AdminPanel title="Bento set prices & minimums" description="Change the price and minimum order shown on the bento order form." count={festiveBentoSets.length}>
               <form action="/api/admin/settings" method="post" className="grid gap-3">
                 <input type="hidden" name="redirect_to" value="/admin?section=inventory&settings_saved=1" />
-                {festiveBentoSets.map((set) => (
-                  <label key={set.slug} className="grid gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{set.title}</span>
-                    <input
-                      name={`bento_price_${set.slug}`}
-                      defaultValue={siteSettings[`bento_price_${set.slug}`] ?? set.price}
-                      placeholder={set.price}
-                      className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
-                    />
-                  </label>
-                ))}
+                {festiveBentoSets.map((set) => {
+                  const minimum = parseBentoMinimumOrder(siteSettings[bentoMinimumSettingKey(set.slug)], set.minimumOrder);
+                  return (
+                    <div key={set.slug} className="rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{set.title}</p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <label className="grid gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Price shown</span>
+                          <input
+                            name={`bento_price_${set.slug}`}
+                            defaultValue={siteSettings[`bento_price_${set.slug}`] ?? set.price}
+                            placeholder={set.price}
+                            className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                          />
+                        </label>
+                        <label className="grid gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Minimum order</span>
+                          <input
+                            name={bentoMinimumSettingKey(set.slug)}
+                            type="number"
+                            min={1}
+                            step={1}
+                            defaultValue={minimum}
+                            placeholder={String(set.minimumOrder)}
+                            className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
                 <button type="submit" className="justify-self-start rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
-                  Save bento prices
+                  Save bento settings
                 </button>
               </form>
             </AdminPanel>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BENTO_DELIVERY_MINIMUM_SETS, festiveBentoSets } from "@/lib/menu";
+import { festiveBentoSets } from "@/lib/menu";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { PostalAddressInput } from "@/components/postal-address-input";
 
@@ -16,7 +16,13 @@ const DIETARY_OPTIONS = [
   "Gluten-free",
 ];
 
-export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, string> }) {
+export function BentoEnquiryForm({
+  bentoPrices,
+  bentoMinimumOrders,
+}: {
+  bentoPrices: Record<string, string>;
+  bentoMinimumOrders: Record<string, number>;
+}) {
   const [step, setStep] = useState<1 | 2>(1);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -32,6 +38,21 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
     .filter((set) => (selections[set.slug] ?? 0) > 0)
     .map((set) => `${selections[set.slug]}x ${set.title}`)
     .join(", ");
+  const minimumSummary = festiveBentoSets
+    .filter((set) => (selections[set.slug] ?? 0) > 0)
+    .map((set) => `${set.title}: minimum ${bentoMinimumOrders[set.slug] ?? set.minimumOrder}`)
+    .join(", ");
+  const minimumWarnings = festiveBentoSets
+    .map((set) => {
+      const quantity = selections[set.slug] ?? 0;
+      const minimum = bentoMinimumOrders[set.slug] ?? set.minimumOrder;
+      return quantity > 0 && quantity < minimum
+        ? { slug: set.slug, title: set.title, quantity, minimum, remaining: minimum - quantity }
+        : null;
+    })
+    .filter((warning): warning is { slug: string; title: string; quantity: number; minimum: number; remaining: number } =>
+      Boolean(warning),
+    );
 
   const syntheticEmail = `${customerPhone.replace(/\D+/g, "") || "lead"}@choochoochilli.local`;
   const submittedEmail = customerEmail.trim() || syntheticEmail;
@@ -40,7 +61,7 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
     `Phone: ${customerPhone || "Not specified"}`,
     `Bento selections: ${selectedSummary || "None"}`,
     `Total pax: ${totalQuantity}`,
-    `Minimum order: ${BENTO_DELIVERY_MINIMUM_SETS} sets`,
+    `Minimum orders: ${minimumSummary || "None selected"}`,
     `Delivery address: ${customerAddress || "Not specified"}`,
     `Delivery date: ${deliveryDate || "Not specified"} | Slot: ${deliverySlot}`,
     `Dietary restrictions: ${dietaryRestrictions.length ? dietaryRestrictions.join(", ") : "None"}`,
@@ -51,7 +72,8 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
       isValidSingaporePhone(customerPhone) &&
       customerAddress &&
       deliveryDate &&
-      totalQuantity >= BENTO_DELIVERY_MINIMUM_SETS,
+      totalQuantity >= 1 &&
+      minimumWarnings.length === 0,
   );
 
   function setQty(slug: string, delta: number) {
@@ -82,6 +104,9 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
       <input type="hidden" name="service_type" value="Bento Delivery" />
       <input type="hidden" name="message" value={compiledMessage} />
       <input type="hidden" name="_return_to" value="/menu/thanks" />
+      {festiveBentoSets.map((set) => (
+        <input key={set.slug} type="hidden" name={`bento_qty_${set.slug}`} value={String(selections[set.slug] ?? 0)} />
+      ))}
 
       <div className="mb-8 flex items-center gap-3">
         {([1, 2] as const).map((s) => (
@@ -109,11 +134,13 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Choose a set</p>
             <h2 className="mt-2 font-display text-3xl text-primary">Build your order</h2>
             <p className="mt-2 text-xs text-surface-muted">
-              Mix and match sets. Minimum order: {BENTO_DELIVERY_MINIMUM_SETS} sets for bento delivery.
+              Mix and match sets. Each selected set must meet its own minimum order.
             </p>
             <div className="mt-6 grid gap-3">
               {festiveBentoSets.map((set) => {
                 const qty = selections[set.slug] ?? 0;
+                const minimum = bentoMinimumOrders[set.slug] ?? set.minimumOrder;
+                const belowMinimum = qty > 0 && qty < minimum;
                 return (
                   <div
                     key={set.slug}
@@ -127,6 +154,7 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-primary">{set.title}</p>
+                        <p className="mt-1 text-xs font-semibold text-primary">Minimum order: {minimum} sets</p>
                         <ul className="mt-2 grid gap-1 text-xs leading-5 text-surface-muted sm:grid-cols-2">
                           {set.items.map((item) => (
                             <li key={item} className="flex gap-2">
@@ -162,6 +190,11 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
                         </div>
                       </div>
                     </div>
+                    {belowMinimum ? (
+                      <div className="mt-4 rounded-[1.25rem] border border-secondary/30 bg-[#fff3dd] px-4 py-3 text-sm font-semibold text-secondary">
+                        ⚠️ Minimum {minimum} sets for {set.title}. Add {minimum - qty} more before proceeding.
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -171,12 +204,18 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
                 {totalQuantity} box{totalQuantity !== 1 ? "es" : ""} selected — {selectedSummary}
               </p>
             )}
-            {totalQuantity > 0 && totalQuantity < BENTO_DELIVERY_MINIMUM_SETS && (
-              <p className="mt-2 text-sm font-semibold text-secondary">
-                Add {BENTO_DELIVERY_MINIMUM_SETS - totalQuantity} more set
-                {BENTO_DELIVERY_MINIMUM_SETS - totalQuantity !== 1 ? "s" : ""} to meet the delivery minimum.
-              </p>
-            )}
+            {minimumWarnings.length ? (
+              <div className="mt-4 rounded-[1.5rem] border border-secondary/30 bg-[#fff3dd] px-4 py-3 text-sm font-semibold text-secondary">
+                ⚠️ Please meet the minimum order before proceeding:
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {minimumWarnings.map((warning) => (
+                    <li key={warning.slug}>
+                      {warning.title}: minimum {warning.minimum} sets. Add {warning.remaining} more.
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
 
           <section className="rounded-[2rem] bg-[#f5e3dc] p-5 shadow-sm sm:p-6">

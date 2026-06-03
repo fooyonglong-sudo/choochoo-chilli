@@ -131,13 +131,21 @@ export const menuSections: MenuSection[] = [
   },
 ];
 
-export const BENTO_DELIVERY_MINIMUM_SETS = 15;
+export function bentoMinimumSettingKey(slug: string) {
+  return `bento_minimum_${slug}`;
+}
+
+export function parseBentoMinimumOrder(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
 
 export const festiveBentoSets = [
   {
     slug: "set-a",
     title: "Set A",
     price: "$13.50",
+    minimumOrder: 12,
     image: "/menu/bento-set-a.jpeg",
     items: ["Curry Chicken", "Seafood Tofu", "Stir-Fried Cabbage with Glass Noodles", "Hei Zhou"],
   },
@@ -145,6 +153,7 @@ export const festiveBentoSets = [
     slug: "set-b",
     title: "Set B",
     price: "$10.00",
+    minimumOrder: 15,
     image: "/menu/bento-set-b.jpeg",
     items: [
       "Choice of one: Sesame Chicken with Rice & Old Cucumber Corn Soup",
@@ -155,6 +164,7 @@ export const festiveBentoSets = [
     slug: "set-c",
     title: "Set C",
     price: "$7.50",
+    minimumOrder: 15,
     image: "/menu/bento-set-c.jpeg",
     items: ["Sesame Chicken", "Mixed Vegetables", "Onion Egg"],
   },
@@ -162,6 +172,7 @@ export const festiveBentoSets = [
     slug: "set-d",
     title: "Set D",
     price: "$15.00",
+    minimumOrder: 10,
     image: "/menu/bento-set-d.jpeg",
     items: ["Roasted Pork", "Salmon Fish with Garlic", "Smoked Duck Salad", "Garlic Rice"],
   },
@@ -169,6 +180,7 @@ export const festiveBentoSets = [
     slug: "set-e",
     title: "Set E",
     price: "$15.00",
+    minimumOrder: 10,
     image: "/menu/bento-set-e.jpeg",
     items: [
       "Rice Wine Chicken with Mushroom and Fungus",
@@ -180,10 +192,11 @@ export const festiveBentoSets = [
   },
   {
     slug: "build-your-own",
-    title: "Build Your Own",
+    title: "Set F",
     price: "—",
+    minimumOrder: 15,
     image: null,
-    items: ["Choose your own dishes — we'll confirm details and price via WhatsApp"],
+    items: ["Build your own bento — we'll confirm details and price via WhatsApp"],
   },
 ];
 
