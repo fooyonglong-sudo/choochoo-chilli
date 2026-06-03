@@ -131,6 +131,8 @@ export const menuSections: MenuSection[] = [
   },
 ];
 
+export const BENTO_DELIVERY_MINIMUM_SETS = 15;
+
 export const festiveBentoSets = [
   {
     slug: "set-a",

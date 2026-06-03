@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { festiveBentoSets } from "@/lib/menu";
+import { BENTO_DELIVERY_MINIMUM_SETS, festiveBentoSets } from "@/lib/menu";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { PostalAddressInput } from "@/components/postal-address-input";
 
@@ -40,6 +40,7 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
     `Phone: ${customerPhone || "Not specified"}`,
     `Bento selections: ${selectedSummary || "None"}`,
     `Total pax: ${totalQuantity}`,
+    `Minimum order: ${BENTO_DELIVERY_MINIMUM_SETS} sets`,
     `Delivery address: ${customerAddress || "Not specified"}`,
     `Delivery date: ${deliveryDate || "Not specified"} | Slot: ${deliverySlot}`,
     `Dietary restrictions: ${dietaryRestrictions.length ? dietaryRestrictions.join(", ") : "None"}`,
@@ -50,7 +51,7 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
       isValidSingaporePhone(customerPhone) &&
       customerAddress &&
       deliveryDate &&
-      totalQuantity >= 1,
+      totalQuantity >= BENTO_DELIVERY_MINIMUM_SETS,
   );
 
   function setQty(slug: string, delta: number) {
@@ -107,7 +108,9 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
           <section className="rounded-[2rem] bg-white p-5 shadow-sm sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Choose a set</p>
             <h2 className="mt-2 font-display text-3xl text-primary">Build your order</h2>
-            <p className="mt-2 text-xs text-surface-muted">Mix and match sets. Add quantities with + / −.</p>
+            <p className="mt-2 text-xs text-surface-muted">
+              Mix and match sets. Minimum order: {BENTO_DELIVERY_MINIMUM_SETS} sets for bento delivery.
+            </p>
             <div className="mt-6 grid gap-3">
               {festiveBentoSets.map((set) => {
                 const qty = selections[set.slug] ?? 0;
@@ -166,6 +169,12 @@ export function BentoEnquiryForm({ bentoPrices }: { bentoPrices: Record<string, 
             {totalQuantity > 0 && (
               <p className="mt-4 text-sm font-semibold text-primary">
                 {totalQuantity} box{totalQuantity !== 1 ? "es" : ""} selected — {selectedSummary}
+              </p>
+            )}
+            {totalQuantity > 0 && totalQuantity < BENTO_DELIVERY_MINIMUM_SETS && (
+              <p className="mt-2 text-sm font-semibold text-secondary">
+                Add {BENTO_DELIVERY_MINIMUM_SETS - totalQuantity} more set
+                {BENTO_DELIVERY_MINIMUM_SETS - totalQuantity !== 1 ? "s" : ""} to meet the delivery minimum.
               </p>
             )}
           </section>

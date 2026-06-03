@@ -3,6 +3,7 @@ import { createCateringEnquiry } from "@/lib/chilli-data";
 import { isValidSingaporePhone, normalizeSingaporePhone } from "@/lib/phone";
 import { siteRedirectUrl } from "@/lib/site-url";
 import { sendEnquiryConfirmation } from "@/lib/email";
+import { BENTO_DELIVERY_MINIMUM_SETS } from "@/lib/menu";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -20,6 +21,12 @@ export async function POST(request: Request) {
   }
   if (!isValidSingaporePhone(customerPhone)) {
     return NextResponse.json({ error: "Phone number must be 8 digits" }, { status: 400 });
+  }
+  if (serviceType === "Bento Delivery" && guestCount < BENTO_DELIVERY_MINIMUM_SETS) {
+    return NextResponse.json(
+      { error: `Minimum order is ${BENTO_DELIVERY_MINIMUM_SETS} sets for bento delivery` },
+      { status: 400 },
+    );
   }
 
   const isRealEmail = !customerEmail.endsWith("@choochoochilli.local");

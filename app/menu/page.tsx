@@ -1,4 +1,4 @@
-import { festiveBentoSets } from "@/lib/menu";
+import { BENTO_DELIVERY_MINIMUM_SETS, festiveBentoSets } from "@/lib/menu";
 import { BentoEnquiryForm } from "@/components/bento-enquiry-form";
 import { getSiteSettings } from "@/lib/chilli-data";
 
@@ -21,7 +21,7 @@ export default async function MenuPage() {
             Bento sets delivered to your door.
           </h1>
           <p className="max-w-2xl text-lg leading-8 text-surface-muted">
-            Choose from Set A to Set E. Fill in your details and we will confirm your order via WhatsApp.
+            Choose from our bento sets. Minimum order is {BENTO_DELIVERY_MINIMUM_SETS} sets for delivery. Fill in your details and we will confirm your order via WhatsApp.
           </p>
         </div>
 
@@ -31,7 +31,9 @@ export default async function MenuPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Set menus</p>
               <h2 className="mt-2 font-display text-4xl tracking-tight text-primary">Our bento sets</h2>
             </div>
-            <span className="text-sm text-surface-muted">{festiveBentoSets.length} sets available</span>
+            <span className="text-sm text-surface-muted">
+              {festiveBentoSets.length} sets available · Minimum {BENTO_DELIVERY_MINIMUM_SETS} sets
+            </span>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {festiveBentoSets.map((set) => (
@@ -67,7 +69,7 @@ export default async function MenuPage() {
       <div id="enquiry" className="mt-16 rounded-[2rem] bg-[#f5e3dc] p-6 sm:p-8">
         <h2 className="font-display text-3xl text-primary">Order bento sets</h2>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-surface-muted">
-          Mix and match your sets, fill in your delivery details, and flag any dietary restrictions. We will confirm via WhatsApp.
+          Mix and match your sets, fill in your delivery details, and flag any dietary restrictions. Minimum order is {BENTO_DELIVERY_MINIMUM_SETS} sets for delivery. We will confirm via WhatsApp.
         </p>
         <BentoEnquiryForm bentoPrices={bentoPrices} />
       </div>
