@@ -693,10 +693,12 @@ function MetricCard({ label, value, detail }: { label: string; value: string; de
 
 function DashboardStat({ title, value, detail }: { title: string; value: string; detail: string }) {
   return (
-    <div className="rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.28em] text-secondary">{title}</p>
-      <p className="mt-2 text-3xl font-black tracking-tight text-primary">{value}</p>
-      <p className="mt-2 text-sm text-surface-muted">{detail}</p>
+    <div className="min-w-0 rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] px-4 py-4">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-secondary">{title}</p>
+      <p className="mt-2 break-words text-2xl font-black leading-tight tracking-tight text-primary sm:text-[1.65rem]">
+        {value}
+      </p>
+      <p className="mt-2 text-sm leading-5 text-surface-muted">{detail}</p>
     </div>
   );
 }
