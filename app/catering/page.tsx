@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { menuHighlights, menuSections } from "@/lib/menu";
-import { bentoSets } from "@/lib/catalog";
 import { CateringEnquiryFlow } from "@/components/catering-enquiry-flow";
 import { MenuBrowser } from "@/components/menu-browser";
 
@@ -41,30 +40,6 @@ export default function CateringPage() {
                 <p className="mt-3 text-sm leading-6 text-surface-muted">{item.description}</p>
               </div>
             </article>
-          ))}
-        </div>
-      </section>
-
-      {/* Bento sets reference */}
-      <section className="mt-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Bento sets</p>
-        <h2 className="mt-2 font-display text-3xl tracking-tight text-primary">Available bento sets</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-surface-muted">
-          Order bento sets for lunch delivery, family events, or office meals. All sets include rice unless stated.
-        </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {bentoSets.map((set) => (
-            <div key={set.slug} className="rounded-[1.75rem] bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.28em] text-secondary">{set.title}</p>
-                <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-sm font-black text-primary">${set.price.toFixed(2)}</span>
-              </div>
-              <ul className="mt-3 space-y-1">
-                {set.items.map((item) => (
-                  <li key={item} className="text-sm leading-6 text-surface-muted">• {item}</li>
-                ))}
-              </ul>
-            </div>
           ))}
         </div>
       </section>
