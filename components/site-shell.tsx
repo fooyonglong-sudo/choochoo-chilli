@@ -9,6 +9,7 @@ const nav = [
   { href: "/menu", label: "Bento Sets Delivery" },
   { href: "/catering", label: "Catering" },
   { href: "/cart", label: "Cart" },
+  { href: "/reviews", label: "Customer Reviews" },
 ];
 
 export function SiteShell({
@@ -51,6 +52,7 @@ export function SiteShell({
             <Link href="/menu">Bento Sets Delivery</Link>
             <Link href="/catering">Catering</Link>
             <Link href="/cart">Cart</Link>
+            <Link href="/reviews">Customer Reviews</Link>
           </div>
           <div className="flex flex-col gap-2 text-sm text-surface-muted">
             <span className="font-semibold text-surface-ink">Contact</span>

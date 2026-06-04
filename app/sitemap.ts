@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const routes = ["", "/products", "/menu", "/catering", "/cart"];
+const routes = ["", "/products", "/menu", "/catering", "/cart", "/reviews"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return routes.map((route) => ({
