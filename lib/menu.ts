@@ -36,6 +36,20 @@ export const menuHighlights: MenuHighlight[] = [
     image: "/menu/chili-crab.jpeg",
   },
   {
+    slug: "zhejiang-pork-rib",
+    title: "ZheJiang Pork Rib",
+    description: "Pork ribs glazed in a rich Zhejiang-style sauce.",
+    category: "Classic mains",
+    image: "/menu/zhejiang-pork-rib.jpeg",
+  },
+  {
+    slug: "mixed-vegetables-cabbage",
+    title: "Mixed Vegetables (Cabbage)",
+    description: "Stir-fried cabbage with vegetables, prepared for sharing plates and catering trays.",
+    category: "Vegetables",
+    image: "/menu/mixed-vegetables-cabbage.jpeg",
+  },
+  {
     slug: "festive-bento",
     title: "Festive Bento Sets",
     description: "Single-serve set menus with clear price points for everyday lunches and events.",
