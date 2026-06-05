@@ -16,7 +16,7 @@ const foodDescriptions: Record<string, string> = {
   "Pork Rib Curry": "Meaty pork ribs cooked until tender in a creamy, spice-laced curry. Hearty, aromatic, and deeply satisfying.",
   "Chicken Curry": "Juicy chicken pieces simmered in a homestyle curry with soft potatoes and fragrant spices. Warm, comforting, and rice-ready.",
   "Thai Style Steamed Fish": "Fresh fish steamed gently and lifted with chilli, lime, garlic, and herbs. Light, zesty, and full of clean, bright flavour.",
-  "Steamed Fish Hong Kong Style": "Silky steamed fish finished with soy, aromatics, and hot oil for a fragrant sheen. Simple, elegant, and naturally sweet.",
+  "Steamed Fish Hong Kong Style": "Silky steamed fish finished with savoury soy, aromatics, and hot oil. Clean, elegant, and naturally sweet.",
   "Thai Style Steam Sotong": "Tender sotong steamed with Thai-style chilli, lime, and herbs. Springy, tangy, and punchy without feeling heavy.",
   "Chili Crab": "Sweet crab coated in a rich chilli-tomato sauce with just the right heat. Messy, saucy, and worth every finger-licking bite.",
   "Pepper Crab": "Crab tossed in a bold pepper sauce that clings to every shell. Fragrant, fiery, and packed with seafood sweetness.",
@@ -61,8 +61,14 @@ const foodDescriptions: Record<string, string> = {
   "HaeBeeHiam Spicy Dried Prawn Chilli": "Dried prawns cooked down with chilli into a rich, fragrant sambal. Spicy, umami-packed, and addictive with rice or bread.",
   "Thai Spicy Chilli Dipping Sauce": "A bright Thai-style chilli dip with heat, tang, and savoury lift. Fresh, zippy, and perfect for seafood or grilled meats.",
   "Nasi Lemak Bento": "Fragrant coconut rice packed with classic sides and chilli for a complete nasi lemak fix. Rich, spicy, and satisfying.",
-  "Steamed Fish Lime Chilli": "Steamed fish brightened with lime, chilli, garlic, and fresh herbs. Zesty, aromatic, and beautifully light.",
-  "Whole Steamed Fish Chilli Sauce": "Whole fish dressed in a bold chilli sauce with herbs and aromatics. Tender, saucy, and made for centre-table sharing.",
+  "Thai Lime & Garlic Steamed Fish": "Fresh fish steamed gently with Thai lime, garlic, chilli, and herbs. Bright, zesty, and fragrant with every spoonful of sauce.",
+  "Sweet and Sour Pork": "Crispy pork tossed in a glossy sweet-and-sour sauce with peppers and pineapple. Tangy, saucy, and very easy to keep picking at.",
+};
+
+const foodTitleOverrides: Record<string, string> = {
+  "53_Steamed_Fish_Lime_Chilli.jpeg": "Thai Lime & Garlic Steamed Fish",
+  "54_Whole_Steamed_Fish_Chilli_Sauce.jpeg": "Steamed Fish Hong Kong Style",
+  "55_Pork_Ribs_Special_Sauce.jpeg": "Sweet and Sour Pork",
 };
 
 const foodGallery = [
@@ -122,7 +128,7 @@ const foodGallery = [
   "54_Whole_Steamed_Fish_Chilli_Sauce.jpeg",
   "55_Pork_Ribs_Special_Sauce.jpeg",
 ].map((file) => {
-  const title = file
+  const title = foodTitleOverrides[file] ?? file
     .replace(/^\d+_/, "")
     .replace(/\.(png|jpe?g)$/i, "")
     .replaceAll("_", " ");
