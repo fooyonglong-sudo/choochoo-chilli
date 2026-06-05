@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 type FoodCarouselItem = {
   file: string;
   title: string;
+  description?: string;
 };
 
 type FoodCarouselProps = {
@@ -141,6 +142,11 @@ export function FoodCarousel({ items }: FoodCarouselProps) {
             <div className="p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-secondary">Menu picture</p>
               <h3 className="mt-2 text-xl font-black leading-7 text-primary sm:text-2xl">{item.title}</h3>
+              {item.description ? (
+                <p className="mt-3 max-w-xl text-sm leading-6 text-surface-muted sm:text-base sm:leading-7">
+                  {item.description}
+                </p>
+              ) : null}
             </div>
           </article>
         ))}
