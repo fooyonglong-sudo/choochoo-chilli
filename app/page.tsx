@@ -61,6 +61,9 @@ const foodGallery = [
   "50_HaeBeeHiam_Spicy_Dried_Prawn_Chilli.png",
   "51_Thai_Spicy_Chilli_Dipping_Sauce.png",
   "52_Nasi_Lemak_Bento.jpeg",
+  "53_Steamed_Fish_Lime_Chilli.jpeg",
+  "54_Whole_Steamed_Fish_Chilli_Sauce.jpeg",
+  "55_Pork_Ribs_Special_Sauce.jpeg",
 ].map((file) => ({
   file,
   title: file
