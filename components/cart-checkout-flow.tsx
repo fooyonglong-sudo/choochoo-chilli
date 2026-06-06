@@ -231,8 +231,16 @@ export function CartCheckoutFlow({
           </div>
 
           <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-            <div className="grid gap-3 rounded-[1.5rem] bg-[#fbf4f1] p-4 lg:col-span-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Receive your order</p>
+            <div className={`grid gap-3 rounded-[1.5rem] p-4 lg:col-span-2 ${deliveryMethod ? "bg-[#fbf4f1]" : "border-2 border-primary bg-[#fff4ec]"}`}>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Required first step</p>
+                <p className="mt-1 text-base font-black text-primary">Choose delivery or self-collection before checkout.</p>
+                {!deliveryMethod ? (
+                  <p className="mt-1 rounded-[1rem] bg-white px-3 py-2 text-sm font-semibold text-primary">
+                    You have not selected how you want to receive your order yet. Tap one option below.
+                  </p>
+                ) : null}
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {deliveryRules.map((rule) => {
                   const active = deliveryMethod === rule.method;
@@ -619,8 +627,8 @@ function DesktopStickyOrderSummary({
       <div className="mt-5 rounded-[1.25rem] bg-white px-4 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Selected delivery mode</p>
         <p className="mt-2 text-base font-black text-primary">{methodLabel}</p>
-        <p className="mt-1 text-sm text-surface-muted">
-          {deliverySelected ? "Delivery fee is included below." : pickupSelected ? "Pickup has no delivery fee." : "Choose delivery or pickup to continue."}
+        <p className={`mt-1 text-sm ${deliveryMethod ? "text-surface-muted" : "font-semibold text-primary"}`}>
+          {deliverySelected ? "Delivery fee is included below." : pickupSelected ? "Pickup has no delivery fee." : "Required: choose Delivery or Self-collection above before checkout."}
         </p>
       </div>
 
@@ -679,8 +687,8 @@ function MobileStickyCartBar({
                   {selectedProductCount} of {productCount} products selected • {itemCount} total {itemCount === 1 ? "item" : "items"}
                 </p>
               </div>
-              <button type="button" onClick={() => setExpanded(false)} className="rounded-full bg-[#f6ebe8] px-3 py-1 text-xs font-semibold text-primary">
-                Minimise
+              <button type="button" onClick={() => setExpanded(false)} aria-label="Minimise selected items" className="grid h-8 w-8 place-items-center rounded-full bg-[#f6ebe8] text-lg font-black leading-none text-primary">
+                ˅
               </button>
             </div>
 
@@ -705,10 +713,12 @@ function MobileStickyCartBar({
         <div className="flex items-center justify-between gap-3">
           <button type="button" onClick={() => setExpanded((current) => !current)} className="min-w-0 flex-1 text-left">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-secondary">
-              {selectedProductCount} of {productCount} selected • {deliveryMethod ? "mode selected" : "choose mode"}
+              {selectedProductCount} of {productCount} selected • {deliveryMethod ? "mode selected" : "choose delivery/pickup"}
             </p>
             <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
-            <p className="mt-0.5 text-xs font-semibold text-surface-muted">Tap to {expanded ? "hide" : "view"} selected items</p>
+            <p className={`mt-0.5 text-xs font-semibold ${deliveryMethod ? "text-surface-muted" : "text-primary"}`}>
+              {deliveryMethod ? `Tap to ${expanded ? "hide" : "view"} selected items` : "Required: select Delivery or Self-collection above"}
+            </p>
           </button>
           <button
             type="button"
