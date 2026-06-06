@@ -688,7 +688,7 @@ function MobileStickyCartBar({
                 </p>
               </div>
               <button type="button" onClick={() => setExpanded(false)} aria-label="Minimise selected items" className="grid h-8 w-8 place-items-center rounded-full bg-[#f6ebe8] text-lg font-black leading-none text-primary">
-                ˅
+                -
               </button>
             </div>
 
