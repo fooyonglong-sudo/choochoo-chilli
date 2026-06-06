@@ -550,6 +550,8 @@ export function CartCheckoutFlow({
 
       <MobileStickyCartBar
         visible={step === 1}
+        selectedItems={availableSelections}
+        productCount={products.length}
         itemCount={itemCount}
         total={total}
         deliveryMethod={deliveryMethod}
@@ -642,6 +644,8 @@ function DesktopStickyOrderSummary({
 
 function MobileStickyCartBar({
   visible,
+  selectedItems,
+  productCount,
   itemCount,
   total,
   deliveryMethod,
@@ -649,31 +653,72 @@ function MobileStickyCartBar({
   onContinue,
 }: {
   visible: boolean;
+  selectedItems: Array<Product & { quantity: number }>;
+  productCount: number;
   itemCount: number;
   total: number;
   deliveryMethod: DeliveryRule["method"] | "";
   basketValid: boolean;
   onContinue: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+
   if (!visible) return null;
+
+  const selectedProductCount = selectedItems.length;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[rgba(144,111,107,0.16)] bg-white/95 px-4 py-3 shadow-[0_-12px_30px_rgba(55,30,20,0.12)] backdrop-blur lg:hidden">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-secondary">
-            {itemCount} {itemCount === 1 ? "item" : "items"} • {deliveryMethod ? "mode selected" : "choose mode"}
-          </p>
-          <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
+      <div className="mx-auto max-w-5xl">
+        {expanded ? (
+          <div className="mb-3 max-h-[42vh] overflow-y-auto rounded-[1.25rem] border border-[rgba(144,111,107,0.14)] bg-[#fffaf7] p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">Selected items</p>
+                <p className="mt-1 text-sm font-semibold text-primary">
+                  {selectedProductCount} of {productCount} products selected • {itemCount} total {itemCount === 1 ? "item" : "items"}
+                </p>
+              </div>
+              <button type="button" onClick={() => setExpanded(false)} className="rounded-full bg-[#f6ebe8] px-3 py-1 text-xs font-semibold text-primary">
+                Minimise
+              </button>
+            </div>
+
+            {selectedItems.length ? (
+              <div className="mt-3 grid gap-2">
+                {selectedItems.map((item) => (
+                  <div key={item.slug} className="flex items-center justify-between gap-3 rounded-[1rem] bg-white px-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-primary">{item.name}</p>
+                      <p className="text-xs text-surface-muted">{item.quantity} × {formatMoney(item.price)}</p>
+                    </div>
+                    <p className="shrink-0 text-sm font-black text-primary">{formatMoney(item.price * item.quantity)}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 rounded-[1rem] bg-white px-3 py-3 text-sm text-surface-muted">No jars selected yet. Tap Add on any product to start your basket.</p>
+            )}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => setExpanded((current) => !current)} className="min-w-0 flex-1 text-left">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-secondary">
+              {selectedProductCount} of {productCount} selected • {deliveryMethod ? "mode selected" : "choose mode"}
+            </p>
+            <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
+            <p className="mt-0.5 text-xs font-semibold text-surface-muted">Tap to {expanded ? "hide" : "view"} selected items</p>
+          </button>
+          <button
+            type="button"
+            disabled={!basketValid}
+            onClick={onContinue}
+            className="min-h-12 shrink-0 rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Checkout
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={!basketValid}
-          onClick={onContinue}
-          className="min-h-12 shrink-0 rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Checkout
-        </button>
       </div>
     </div>
   );
