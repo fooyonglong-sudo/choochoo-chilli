@@ -354,19 +354,6 @@ export function CartCheckoutFlow({
               onContinue={() => goToStep(2)}
             />
 
-            <div className="lg:col-span-2">
-              <BasketCalculator
-                subtotal={subtotal}
-                deliveryFee={deliveryFee}
-                total={total}
-                minimumOrder={minimumOrder}
-                amountToMinimum={amountToMinimum}
-                meetsMinimum={meetsMinimum}
-                deliveryMethod={deliveryMethod}
-                deliveryTitle={deliveryRule?.title ?? "Delivery"}
-                pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
-              />
-            </div>
 
           {!meetsMinimum && deliveryMethod === "delivery" && deliveryRule ? (
             <Notice>
@@ -589,77 +576,6 @@ function SummaryLine({ label, value, strong = false }: { label: string; value: s
     </div>
   );
 }
-
-function BasketCalculator({
-  subtotal,
-  deliveryFee,
-  total,
-  minimumOrder,
-  amountToMinimum,
-  meetsMinimum,
-  deliveryMethod,
-  deliveryTitle,
-  pickupLabel,
-}: {
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  minimumOrder: number;
-  amountToMinimum: number;
-  meetsMinimum: boolean;
-  deliveryMethod: DeliveryRule["method"] | "";
-  deliveryTitle: string;
-  pickupLabel: string;
-}) {
-  const deliverySelected = deliveryMethod === "delivery";
-  const pickupSelected = deliveryMethod === "self-collection";
-  const progress = minimumOrder > 0 ? Math.min((subtotal / minimumOrder) * 100, 100) : 100;
-
-  return (
-    <aside className="mt-6 rounded-[1.5rem] border border-[rgba(144,111,107,0.16)] bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-secondary">Basket calculator</p>
-          <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
-        </div>
-        <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-xs font-semibold text-primary">
-          {deliverySelected ? "Delivery" : pickupSelected ? "Pickup" : "Choose method"}
-        </span>
-      </div>
-
-      <div className="mt-3 grid gap-2 text-sm text-surface-muted">
-        <SummaryLine label="Subtotal" value={formatMoney(subtotal)} />
-        <SummaryLine
-          label={deliverySelected ? deliveryTitle : pickupSelected ? pickupLabel : "Delivery or pickup"}
-          value={formatMoney(deliverySelected ? deliveryFee : 0)}
-        />
-      </div>
-
-      {deliverySelected ? (
-        <div className="mt-4">
-          <div className="h-2 overflow-hidden rounded-full bg-[#f6ebe8]">
-            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
-          </div>
-          <p className="mt-2 text-sm font-semibold text-primary">
-            {meetsMinimum
-              ? "Delivery minimum reached."
-              : `Add ${formatMoney(amountToMinimum)} more for delivery.`}
-          </p>
-          <p className="mt-1 text-xs text-surface-muted">Minimum order for delivery is {formatMoney(minimumOrder)}.</p>
-        </div>
-      ) : pickupSelected ? (
-        <p className="mt-4 rounded-[1rem] bg-[#f6ebe8] px-3 py-2 text-sm font-semibold text-primary">
-          Self-collection has no minimum order.
-        </p>
-      ) : (
-        <p className="mt-4 rounded-[1rem] bg-[#f6ebe8] px-3 py-2 text-sm font-semibold text-primary">
-          Choose delivery or self-collection before continuing.
-        </p>
-      )}
-    </aside>
-  );
-}
-
 
 function DesktopStickyOrderSummary({
   itemCount,
