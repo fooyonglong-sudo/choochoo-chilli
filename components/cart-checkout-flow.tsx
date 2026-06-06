@@ -78,6 +78,7 @@ export function CartCheckoutFlow({
   const deliveryFee = deliveryMethod === "delivery" ? Number(deliveryRule?.fee ?? 0) : 0;
   const minimumOrder = deliveryMethod === "delivery" ? Number(deliveryRule?.minOrder ?? 0) : 0;
   const total = subtotal + deliveryFee;
+  const itemCount = availableSelections.reduce((count, product) => count + product.quantity, 0);
   const meetsMinimum = subtotal >= minimumOrder;
   const amountToMinimum = Math.max(minimumOrder - subtotal, 0);
   const submissionItems = availableSelections.map((item) => ({ productSlug: item.slug, quantity: item.quantity }));
@@ -229,8 +230,8 @@ export function CartCheckoutFlow({
             <SummaryPill label="Subtotal" value={formatMoney(subtotal)} />
           </div>
 
-          <div className="mt-6 grid gap-4">
-            <div className="grid gap-3 rounded-[1.5rem] bg-[#fbf4f1] p-4">
+          <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+            <div className="grid gap-3 rounded-[1.5rem] bg-[#fbf4f1] p-4 lg:col-span-2">
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Receive your order</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {deliveryRules.map((rule) => {
@@ -281,6 +282,7 @@ export function CartCheckoutFlow({
               ) : null}
             </div>
 
+            <div className="grid gap-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Choose jars</p>
@@ -338,17 +340,33 @@ export function CartCheckoutFlow({
             })}
           </div>
 
-          <BasketCalculator
-            subtotal={subtotal}
-            deliveryFee={deliveryFee}
-            total={total}
-            minimumOrder={minimumOrder}
-            amountToMinimum={amountToMinimum}
-            meetsMinimum={meetsMinimum}
-            deliveryMethod={deliveryMethod}
-            deliveryTitle={deliveryRule?.title ?? "Delivery"}
-            pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
-          />
+            </div>
+
+            <DesktopStickyOrderSummary
+              itemCount={itemCount}
+              subtotal={subtotal}
+              deliveryFee={deliveryFee}
+              total={total}
+              deliveryMethod={deliveryMethod}
+              deliveryTitle={deliveryRule?.title ?? "Delivery"}
+              pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
+              basketValid={basketValid}
+              onContinue={() => goToStep(2)}
+            />
+
+            <div className="lg:col-span-2">
+              <BasketCalculator
+                subtotal={subtotal}
+                deliveryFee={deliveryFee}
+                total={total}
+                minimumOrder={minimumOrder}
+                amountToMinimum={amountToMinimum}
+                meetsMinimum={meetsMinimum}
+                deliveryMethod={deliveryMethod}
+                deliveryTitle={deliveryRule?.title ?? "Delivery"}
+                pickupLabel={selectedPickupPoint?.label ?? "Self-collection"}
+              />
+            </div>
 
           {!meetsMinimum && deliveryMethod === "delivery" && deliveryRule ? (
             <Notice>
@@ -542,6 +560,15 @@ export function CartCheckoutFlow({
           </StepActions>
         </section>
       ) : null}
+
+      <MobileStickyCartBar
+        visible={step === 1}
+        itemCount={itemCount}
+        total={total}
+        deliveryMethod={deliveryMethod}
+        basketValid={basketValid}
+        onContinue={() => goToStep(2)}
+      />
     </form>
   );
 }
@@ -630,6 +657,109 @@ function BasketCalculator({
         </p>
       )}
     </aside>
+  );
+}
+
+
+function DesktopStickyOrderSummary({
+  itemCount,
+  subtotal,
+  deliveryFee,
+  total,
+  deliveryMethod,
+  deliveryTitle,
+  pickupLabel,
+  basketValid,
+  onContinue,
+}: {
+  itemCount: number;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  deliveryMethod: DeliveryRule["method"] | "";
+  deliveryTitle: string;
+  pickupLabel: string;
+  basketValid: boolean;
+  onContinue: () => void;
+}) {
+  const deliverySelected = deliveryMethod === "delivery";
+  const pickupSelected = deliveryMethod === "self-collection";
+  const methodLabel = deliverySelected ? deliveryTitle : pickupSelected ? pickupLabel : "Not selected yet";
+
+  return (
+    <aside className="hidden rounded-[1.5rem] border border-[rgba(144,111,107,0.16)] bg-[#fffaf7] p-5 shadow-sm lg:sticky lg:top-6 lg:block">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-secondary">Basket total</p>
+          <p className="mt-1 font-display text-3xl text-primary">{formatMoney(total)}</p>
+        </div>
+        <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-xs font-semibold text-primary">
+          {itemCount} {itemCount === 1 ? "item" : "items"}
+        </span>
+      </div>
+
+      <div className="mt-5 rounded-[1.25rem] bg-white px-4 py-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-secondary">Selected delivery mode</p>
+        <p className="mt-2 text-base font-black text-primary">{methodLabel}</p>
+        <p className="mt-1 text-sm text-surface-muted">
+          {deliverySelected ? "Delivery fee is included below." : pickupSelected ? "Pickup has no delivery fee." : "Choose delivery or pickup to continue."}
+        </p>
+      </div>
+
+      <div className="mt-5">
+        <SummaryLine label="Items added" value={formatMoney(subtotal)} />
+        <SummaryLine label={deliverySelected ? deliveryTitle : "Delivery fee"} value={formatMoney(deliverySelected ? deliveryFee : 0)} />
+        <SummaryLine label="Total now" value={formatMoney(total)} strong />
+      </div>
+
+      <button
+        type="button"
+        disabled={!basketValid}
+        onClick={onContinue}
+        className="mt-5 min-h-14 w-full rounded-full bg-primary px-5 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Continue to details
+      </button>
+    </aside>
+  );
+}
+
+function MobileStickyCartBar({
+  visible,
+  itemCount,
+  total,
+  deliveryMethod,
+  basketValid,
+  onContinue,
+}: {
+  visible: boolean;
+  itemCount: number;
+  total: number;
+  deliveryMethod: DeliveryRule["method"] | "";
+  basketValid: boolean;
+  onContinue: () => void;
+}) {
+  if (!visible) return null;
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[rgba(144,111,107,0.16)] bg-white/95 px-4 py-3 shadow-[0_-12px_30px_rgba(55,30,20,0.12)] backdrop-blur lg:hidden">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-secondary">
+            {itemCount} {itemCount === 1 ? "item" : "items"} • {deliveryMethod ? "mode selected" : "choose mode"}
+          </p>
+          <p className="mt-1 text-2xl font-black text-primary">{formatMoney(total)}</p>
+        </div>
+        <button
+          type="button"
+          disabled={!basketValid}
+          onClick={onContinue}
+          className="min-h-12 shrink-0 rounded-full bg-primary px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Checkout
+        </button>
+      </div>
+    </div>
   );
 }
 
