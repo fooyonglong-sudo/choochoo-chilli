@@ -73,6 +73,7 @@ const foodTitleOverrides: Record<string, string> = {
 
 const foodGallery = [
   "13_Thai_Prawn_Cake.png",
+  "01_Pen_Cai_Prosperity_Pot.png",
   "02_Stewed_Duck_Sea_Cucumber_Mushrooms_Abalone.png",
   "03_Braised_Duck_Chu_Hou_Sauce_Rose_Wine.png",
   "04_Fish_Curry.png",
