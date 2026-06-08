@@ -7,7 +7,7 @@ const nav = [
   { href: "/", label: "Home" },
   { href: "/products", label: "Home Made Chilli" },
   { href: "/menu", label: "Bento Sets Delivery" },
-  { href: "/catering", label: "Catering" },
+  { href: "/catering", label: "Private dining" },
   { href: "/cart", label: "Cart" },
   { href: "/reviews", label: "Customer Reviews" },
 ];
