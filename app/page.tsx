@@ -72,7 +72,7 @@ const foodTitleOverrides: Record<string, string> = {
 };
 
 const foodGallery = [
-  "01_Pen_Cai_Prosperity_Pot.png",
+  "13_Thai_Prawn_Cake.png",
   "02_Stewed_Duck_Sea_Cucumber_Mushrooms_Abalone.png",
   "03_Braised_Duck_Chu_Hou_Sauce_Rose_Wine.png",
   "04_Fish_Curry.png",
@@ -84,7 +84,6 @@ const foodGallery = [
   "10_Chili_Crab.png",
   "11_Pepper_Crab.png",
   "12_Garlic_Salmon.png",
-  "13_Thai_Prawn_Cake.png",
   "14_Mixed_Vegetables_Cabbage.png",
   "15_Mixed_Vegetables_Seasonal.png",
   "16_Mixed_Vegetables_Lotus_Root.png",
