@@ -15,6 +15,7 @@ const foodDescriptions: Record<string, string> = {
   "Fish Curry": "Fresh fish simmered in a robust curry gravy with warm spices and a gentle kick. Bright, saucy, and perfect with fluffy rice.",
   "Pork Rib Curry": "Meaty pork ribs cooked until tender in a creamy, spice-laced curry. Hearty, aromatic, and deeply satisfying.",
   "Chicken Curry": "Juicy chicken pieces simmered in a homestyle curry with soft potatoes and fragrant spices. Warm, comforting, and rice-ready.",
+  "Spicy Chicken Dish": "Tender chicken cooked with bold chilli heat and savoury homestyle seasoning. Spicy, hearty, and made to pair with rice.",
   "Thai Style Steamed Fish": "Fresh fish steamed gently and lifted with chilli, lime, garlic, and herbs. Light, zesty, and full of clean, bright flavour.",
   "Steamed Fish Hong Kong Style": "Silky steamed fish finished with savoury soy, aromatics, and hot oil. Clean, elegant, and naturally sweet.",
   "Thai Style Steam Sotong": "Tender sotong steamed with Thai-style chilli, lime, and herbs. Springy, tangy, and punchy without feeling heavy.",
@@ -74,6 +75,7 @@ const foodTitleOverrides: Record<string, string> = {
 const foodGallery = [
   "13_Thai_Prawn_Cake.png",
   "01_Pen_Cai_Prosperity_Pot.png",
+  "56_Spicy_Chicken_Dish.jpeg",
   "02_Stewed_Duck_Sea_Cucumber_Mushrooms_Abalone.png",
   "03_Braised_Duck_Chu_Hou_Sauce_Rose_Wine.png",
   "04_Fish_Curry.png",
