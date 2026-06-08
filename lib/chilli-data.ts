@@ -25,6 +25,7 @@ type ProductRow = {
 
 const legacyProductSlugs = ["sambal-chilli", "belachan-chilli", "hae-bee-hiam", "thai-chilli", "thai-spicy-chilli-big"];
 let catalogSyncPromise: Promise<void> | null = null;
+let customerReviewsTablePromise: Promise<void> | null = null;
 const adminRecordStartDate = "2026-06-01T00:00:00+08:00";
 
 type CateringOfferRow = {
@@ -96,6 +97,18 @@ type AdminSubscriberRow = {
   created_at: string;
 };
 
+type CustomerReviewRow = {
+  id: string;
+  customer_name: string;
+  customer_email: string;
+  rating: number;
+  comment: string;
+  status: string;
+  source: string;
+  created_at: string;
+  updated_at: string;
+};
+
 type ConfirmationOutboxRow = {
   id: string;
   recipient_name: string;
@@ -140,6 +153,38 @@ export type NewsletterSubscriptionInput = {
   email: string;
   name?: string;
   source?: string;
+};
+
+export type CustomerReviewInput = {
+  customerName: string;
+  customerEmail?: string;
+  rating: number;
+  comment: string;
+};
+
+export type CustomerReviewRecord = {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  rating: number;
+  comment: string;
+  status: string;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const featuredReview: CustomerReviewRecord = {
+  id: "featured-home-cooked-dishes",
+  customerName: "Featured customer",
+  customerEmail: "",
+  rating: 5,
+  comment:
+    "Choo Choo Chilli serves up hearty and comforting home-cooked style food that is packed with flavour, freshness and most importantly, heart. The Boneless Chicken Wing Prawn Paste was a standout dish; crispy on the outside, juicy on the inside, and packed with the fragrant umami goodness of prawn paste. The Ngoh Hiang was equally impressive, with its flavourful filling and perfectly crisp golden skin, delivering a satisfying bite every time. All the dishes were delicious and thoughtfully and skillfully prepared, bringing together the warmth and comfort of a truly memorable home-cooked meal.",
+  status: "approved",
+  source: "featured_static",
+  createdAt: "2026-06-01T00:00:00+08:00",
+  updatedAt: "2026-06-01T00:00:00+08:00",
 };
 
 export type StorefrontSnapshot = {
@@ -233,6 +278,8 @@ export type AdminSubscriberRecord = {
   source: string;
   createdAt: string;
 };
+
+export type AdminCustomerReviewRecord = CustomerReviewRecord;
 
 export type AdminConfirmationRecord = {
   id: string;
@@ -357,6 +404,32 @@ async function syncChilliJarCatalog() {
   await catalogSyncPromise;
 }
 
+async function ensureCustomerReviewsTable() {
+  if (!hasDatabaseUrl()) return;
+
+  if (!customerReviewsTablePromise) {
+    customerReviewsTablePromise = (async () => {
+      await query(`create extension if not exists pgcrypto`);
+      await query(`
+        create table if not exists customer_reviews (
+          id uuid primary key default gen_random_uuid(),
+          customer_name text not null,
+          customer_email text not null default '',
+          rating integer not null default 5 check (rating between 1 and 5),
+          comment text not null,
+          status text not null default 'pending' check (status in ('pending', 'approved', 'hidden')),
+          source text not null default 'reviews_page',
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now()
+        )
+      `);
+      await query(`create index if not exists idx_customer_reviews_status_created_at on customer_reviews(status, created_at desc)`);
+    })();
+  }
+
+  await customerReviewsTablePromise;
+}
+
 async function syncChilliJarCatalogOrContinue() {
   try {
     await syncChilliJarCatalog();
@@ -457,6 +530,20 @@ function toSubscriberRecord(row: AdminSubscriberRow): AdminSubscriberRecord {
     name: row.name,
     source: row.source,
     createdAt: row.created_at,
+  };
+}
+
+function toCustomerReviewRecord(row: CustomerReviewRow): CustomerReviewRecord {
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    customerEmail: row.customer_email ?? "",
+    rating: Number(row.rating ?? 5),
+    comment: row.comment,
+    status: row.status,
+    source: row.source,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -1054,6 +1141,91 @@ export async function createNewsletterSubscription(input: NewsletterSubscription
   }).catch(() => null);
 
   return rows?.[0];
+}
+
+export async function createCustomerReview(input: CustomerReviewInput) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await ensureCustomerReviewsTable();
+
+  const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5)));
+  const rows = await query<{ id: string }>(
+    `insert into customer_reviews (customer_name, customer_email, rating, comment, status, source)
+     values ($1, $2, $3, $4, 'pending', 'reviews_page')
+     returning id`,
+    [input.customerName, input.customerEmail ?? "", rating, input.comment],
+  );
+
+  await traceAndNotify({
+    eventType: "customer_review_submitted",
+    source: "reviews_page",
+    summary: `${input.customerName} submitted a customer review for approval`,
+    payload: {
+      customerName: input.customerName,
+      customerEmail: input.customerEmail ?? "",
+      rating,
+    },
+  }).catch(() => null);
+
+  await recordAnalyticsEvent({
+    eventName: "customer_review_submitted",
+    source: "storefront",
+    path: "/reviews",
+    payload: {
+      rating,
+    },
+  }).catch(() => null);
+
+  return rows?.[0];
+}
+
+export async function listApprovedCustomerReviews(limit = 20): Promise<CustomerReviewRecord[]> {
+  if (!hasDatabaseUrl()) return [featuredReview];
+
+  await ensureCustomerReviewsTable().catch(() => null);
+
+  const rows = await readRowsOrNull<CustomerReviewRow>(
+    `select id, customer_name, customer_email, rating, comment, status, source, created_at, updated_at
+     from customer_reviews
+     where status = 'approved'
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  const approved = (rows ?? []).map(toCustomerReviewRecord);
+  return approved.length ? approved : [featuredReview];
+}
+
+export async function listAdminCustomerReviews(limit = 50): Promise<AdminCustomerReviewRecord[]> {
+  await ensureCustomerReviewsTable();
+
+  const rows = await query<CustomerReviewRow>(
+    `select id, customer_name, customer_email, rating, comment, status, source, created_at, updated_at
+     from customer_reviews
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+
+  return (rows ?? []).map(toCustomerReviewRecord);
+}
+
+export async function updateCustomerReviewStatus(reviewId: string, status: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await ensureCustomerReviewsTable();
+
+  await query(
+    `update customer_reviews
+     set status = $2, updated_at = now()
+     where id = $1`,
+    [reviewId, status],
+  );
 }
 
 export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {

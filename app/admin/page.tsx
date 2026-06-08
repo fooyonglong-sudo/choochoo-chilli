@@ -5,6 +5,7 @@ import { OrdersTable, EnquiriesTable } from "./admin-tables";
 import {
   getSiteSettings,
   getStorefrontSnapshot,
+  listAdminCustomerReviews,
   listAdminDeliveryRules,
   listAdminEnquiries,
   listAdminOrders,
@@ -167,7 +168,7 @@ export default async function AdminPage({
     );
   }
 
-  const [snapshot, orders, enquiries, subscribers, products, deliveryRules, siteSettings] = await Promise.all([
+  const [snapshot, orders, enquiries, subscribers, products, deliveryRules, siteSettings, customerReviews] = await Promise.all([
     getStorefrontSnapshot(),
     listAdminOrders(50),
     listAdminEnquiries(50),
@@ -175,6 +176,7 @@ export default async function AdminPage({
     listAdminProducts(10),
     listAdminDeliveryRules(10),
     getSiteSettings(),
+    listAdminCustomerReviews(50).catch(() => []),
   ]);
 
   const newOrders = orders.filter((order) => normalizeOrderStatus(order.status) === "new");
@@ -191,7 +193,7 @@ export default async function AdminPage({
   ).sort((a, b) => b[1] - a[1]);
 
   const section =
-    params.section === "orders" || params.section === "inventory" || params.section === "completed"
+    params.section === "orders" || params.section === "inventory" || params.section === "completed" || params.section === "reviews"
       ? params.section
       : "overview";
   const completedType = completedTypes.includes((params.completed_type as (typeof completedTypes)[number]) ?? "all")
@@ -226,6 +228,7 @@ export default async function AdminPage({
       <section className="mt-6 flex flex-wrap gap-3">
         <AdminFilterChip href="/admin" label="Overview" active={section === "overview"} />
         <AdminFilterChip href="/admin?section=orders" label="Orders & Enquiries" active={section === "orders"} />
+        <AdminFilterChip href="/admin?section=reviews" label="Customer Reviews" active={section === "reviews"} />
         <AdminFilterChip href="/admin?section=inventory" label="Inventory & Delivery settings" active={section === "inventory"} />
         <AdminFilterChip href="/admin?section=completed" label="Completed" active={section === "completed"} />
       </section>
@@ -360,6 +363,45 @@ export default async function AdminPage({
 
           <RecordPanel title="Chilli Jar Orders" description="Filter by status or payment mode. Key details are shown in bold." count={orders.length}>
             <OrdersTable orders={orders} redirectTo="/admin?section=orders" />
+          </RecordPanel>
+        </div>
+      ) : null}
+
+      {section === "reviews" ? (
+        <div className="mt-10 grid gap-6">
+          <RecordPanel title="Customer Reviews" description="Approve reviews to show them publicly, or hide reviews you do not want displayed." count={customerReviews.length}>
+            <div className="grid gap-4">
+              {customerReviews.map((review) => (
+                <article key={review.id} className={`rounded-[1.5rem] border px-4 py-4 ${review.status === "pending" ? "border-[#e5c7be] bg-[#fff8f4]" : "border-[rgba(144,111,107,0.14)] bg-white"}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-secondary">{formatDate(review.createdAt)}</p>
+                      <h3 className="mt-1 text-xl font-black tracking-tight text-primary">{review.customerName}</h3>
+                      <p className="mt-1 text-sm text-surface-muted">{review.customerEmail || "No email"}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
+                        {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}
+                      </span>
+                      <span className="rounded-full bg-[#f6ebe8] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary">
+                        {review.status}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-4 rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3 text-sm leading-7 text-surface-muted">{review.comment}</p>
+                  <form action={`/api/admin/reviews/${review.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
+                    <input type="hidden" name="redirect_to" value="/admin?section=reviews" />
+                    <select name="status" defaultValue={review.status} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+                      <option value="pending">Pending / hidden</option>
+                      <option value="approved">Approved / public</option>
+                      <option value="hidden">Hidden / removed</option>
+                    </select>
+                    <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+                  </form>
+                </article>
+              ))}
+              {!customerReviews.length ? <EmptyState label="No customer reviews yet." /> : null}
+            </div>
           </RecordPanel>
         </div>
       ) : null}

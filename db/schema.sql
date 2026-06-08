@@ -97,6 +97,18 @@ create table if not exists newsletter_subscribers (
   created_at timestamptz not null default now()
 );
 
+create table if not exists customer_reviews (
+  id uuid primary key default gen_random_uuid(),
+  customer_name text not null,
+  customer_email text not null default '',
+  rating integer not null default 5 check (rating between 1 and 5),
+  comment text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'hidden')),
+  source text not null default 'reviews_page',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists audit_events (
   id uuid primary key default gen_random_uuid(),
   event_type text not null,
@@ -136,6 +148,7 @@ create table if not exists confirmation_outbox (
 create index if not exists idx_products_featured on products(featured, sort_order);
 create index if not exists idx_orders_status on orders(status, created_at desc);
 create index if not exists idx_catering_enquiries_status on catering_enquiries(status, created_at desc);
+create index if not exists idx_customer_reviews_status_created_at on customer_reviews(status, created_at desc);
 create index if not exists idx_delivery_rules_method on delivery_rules(method, active, sort_order);
 create index if not exists idx_audit_events_created_at on audit_events(created_at desc);
 create index if not exists idx_analytics_events_created_at on analytics_events(created_at desc);
