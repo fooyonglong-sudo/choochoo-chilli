@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { featuredReview, listApprovedCustomerReviews } from "@/lib/chilli-data";
 
@@ -33,12 +32,6 @@ export default async function ReviewsPage({
           <a href="#share-review" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
             Share a review
           </a>
-          <Link
-            href="/products"
-            className="rounded-full border border-[rgba(144,111,107,0.18)] bg-white px-7 py-4 text-base font-semibold text-primary"
-          >
-            Browse chilli jars
-          </Link>
         </div>
       </section>
 
