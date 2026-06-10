@@ -10,9 +10,9 @@ export default function CateringPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <section className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
         <div className="space-y-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Catering enquiry</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Private dining enquiry</p>
           <h1 className="max-w-2xl font-display text-5xl leading-none tracking-tight text-primary sm:text-7xl">
-            Catering for any occasion, from family dinners to corporate events.
+            Private dining for any occasion, from family dinners to corporate events.
           </h1>
           <p className="max-w-2xl text-lg leading-8 text-surface-muted">
             Browse the full menu below, then use the simple form to request a quote. Just your details, what you want,
@@ -44,12 +44,12 @@ export default function CateringPage() {
         </div>
       </section>
 
-      {/* Full catering menu reference */}
+      {/* Full private dining menu reference */}
       <section className="mt-12">
-        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Full catering menu</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Full private dining menu</p>
         <h2 className="mt-2 font-display text-3xl tracking-tight text-primary">Menu reference</h2>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-surface-muted">
-          Browse the full catering menu below. Tell us which dishes you'd like in the enquiry form and we'll put together a quote.
+          Browse the full private dining menu below. Tell us which dishes you'd like in the enquiry form and we'll put together a quote.
         </p>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {menuSections.map((section) => (
@@ -67,7 +67,7 @@ export default function CateringPage() {
       </section>
 
       <div id="enquiry" className="mt-16 rounded-[2rem] bg-[#f5e3dc] p-6 sm:p-8">
-        <h2 className="font-display text-3xl text-primary">Catering enquiry</h2>
+        <h2 className="font-display text-3xl text-primary">Private dining enquiry</h2>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-surface-muted">
           Fill in your details, tell us what dishes interest you, and flag any dietary restrictions. We will get back to
           you promptly.

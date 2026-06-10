@@ -42,7 +42,7 @@ export function SiteShell({
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-secondary">Choo Choo Chilli</p>
             <p className="mt-3 max-w-sm text-sm leading-6 text-surface-muted">
-              Homemade chilli jars, bento delivery, and catering with a warm editorial storefront.
+              Homemade chilli jars, bento delivery, and private dining with a warm editorial storefront.
             </p>
           </div>
           <div className="flex flex-col gap-2 text-sm text-surface-muted">
@@ -50,7 +50,7 @@ export function SiteShell({
             <Link href="/">Home</Link>
             <Link href="/products">Home Made Chilli</Link>
             <Link href="/menu">Bento Sets Delivery</Link>
-            <Link href="/catering">Catering</Link>
+            <Link href="/catering">Private dining</Link>
             <Link href="/cart">Cart</Link>
             <Link href="/reviews">Customer Reviews</Link>
           </div>
@@ -58,7 +58,7 @@ export function SiteShell({
             <span className="font-semibold text-surface-ink">Contact</span>
             <a href="https://wa.me/6596570688" target="_blank" rel="noreferrer">WhatsApp us</a>
             <span>Order first, confirm payment later</span>
-            <Link href="/catering">Catering enquiries</Link>
+            <Link href="/catering">Private dining enquiries</Link>
             <Link href="/admin" className="mt-4 text-xs text-surface-muted/50 hover:text-surface-muted">Admin login</Link>
           </div>
         </div>

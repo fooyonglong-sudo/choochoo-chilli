@@ -256,7 +256,7 @@ export default async function AdminPage({
                 <DashboardStat title="Total sales" value={formatMoney(completedStats.totalSales)} detail={`${completedStats.completedCount} completed orders`} />
                 <DashboardStat title="Avg / order" value={formatMoney(completedStats.averageOrderValue)} detail="Average completed order value" />
                 <DashboardStat title="Top product" value={completedStats.topProduct?.name || "—"} detail={completedStats.topProduct ? `${completedStats.topProduct.quantity} jars sold` : "No completed sales yet"} />
-                <DashboardStat title="Completed enquiries" value={String(completedEnquiries.length)} detail="Finished catering and bento leads" />
+                <DashboardStat title="Completed enquiries" value={String(completedEnquiries.length)} detail="Finished private dining and bento leads" />
               </div>
             </section>
 
@@ -357,7 +357,7 @@ export default async function AdminPage({
 
       {section === "orders" ? (
         <div className="mt-10 grid gap-6">
-          <RecordPanel title="Bento & Catering Enquiries" description="Filter by status or service type. Click 'View message' to read the full enquiry." count={enquiries.length}>
+          <RecordPanel title="Bento & Private Dining Enquiries" description="Filter by status or service type. Click 'View message' to read the full enquiry." count={enquiries.length}>
             <EnquiriesTable enquiries={enquiries} redirectTo="/admin?section=orders" />
           </RecordPanel>
 

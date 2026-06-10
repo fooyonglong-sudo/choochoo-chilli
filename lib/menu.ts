@@ -45,7 +45,7 @@ export const menuHighlights: MenuHighlight[] = [
   {
     slug: "mixed-vegetables-cabbage",
     title: "Mixed Vegetables (Cabbage)",
-    description: "Stir-fried cabbage with vegetables, prepared for sharing plates and catering trays.",
+    description: "Stir-fried cabbage with vegetables, prepared for sharing plates and private dining trays.",
     category: "Vegetables",
     image: "/menu/mixed-vegetables-cabbage.jpeg",
   },

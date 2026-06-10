@@ -621,8 +621,8 @@ function enquiryConfirmationDraft(input: CateringEnquiryInput, enquiryId: string
     sourceKind: "enquiry",
     sourceId: enquiryId,
     template: "enquiry_confirmation",
-    subject: "Your Choo Choo Chilli catering enquiry is queued",
-    preview: `We received your catering enquiry for ${input.eventDate} and will review the details next.`,
+    subject: "Your Choo Choo Chilli private dining enquiry is queued",
+    preview: `We received your private dining enquiry for ${input.eventDate} and will review the details next.`,
     payload: {
       customerName: input.customerName,
       customerEmail: input.customerEmail,
@@ -1073,7 +1073,7 @@ export async function createCateringEnquiry(input: CateringEnquiryInput) {
   await traceAndNotify({
     eventType: "enquiry_created",
     source: "storefront",
-    summary: `${input.customerName} submitted a catering enquiry`,
+    summary: `${input.customerName} submitted a private dining enquiry`,
     payload: {
       customerName: input.customerName,
       customerEmail: input.customerEmail,

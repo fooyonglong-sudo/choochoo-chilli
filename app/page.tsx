@@ -161,7 +161,7 @@ export default async function HomePage() {
               Download PDF
             </a>
             <Link href="/catering" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white">
-              Enquire catering
+              Enquire private dining
             </Link>
           </div>
         </div>
@@ -177,7 +177,7 @@ export default async function HomePage() {
             </h2>
             <p className="mx-auto max-w-4xl text-lg leading-8 text-surface-muted sm:text-xl">
               What started as a small recipe shared around the dinner table has grown into jars of chilli, hearty bento sets,
-              and catering that bring comfort to homes and gatherings across Singapore.
+              and private dining that bring comfort to homes and gatherings across Singapore.
             </p>
             <p className="mx-auto max-w-4xl text-base leading-7 text-surface-muted sm:text-lg">
               We believe food should be homemade with passion — cooked with care, shared with love, and enjoyed by all
@@ -198,7 +198,7 @@ export default async function HomePage() {
               Bento Sets Delivery
             </Link>
             <Link href="/catering" className="rounded-full bg-primary px-7 py-4 text-base font-semibold text-white shadow-glow">
-              Catering
+              Private dining
             </Link>
           </div>
 

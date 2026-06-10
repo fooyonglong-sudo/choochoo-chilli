@@ -193,15 +193,15 @@ export const cateringOffers = [
     category: "Bento",
   },
   {
-    title: "Family Catering",
+    title: "Family Private Dining",
     description: "Choose dishes from the PDF for family meals and smaller group orders.",
     cta: "Select Menu",
-    category: "Catering",
+    category: "Private dining",
   },
   {
-    title: "Event Catering",
+    title: "Event Private Dining",
     description: "Bigger tables, special requests, delivery planning, and easy follow-up.",
     cta: "Enquire Now",
-    category: "Catering",
+    category: "Private dining",
   },
 ];

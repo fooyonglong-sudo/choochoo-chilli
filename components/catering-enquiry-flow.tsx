@@ -67,7 +67,7 @@ export function CateringEnquiryFlow() {
       <input type="hidden" name="customer_phone" value={customerPhone} />
       <input type="hidden" name="event_date" value={eventDate} />
       <input type="hidden" name="guest_count" value={String(quantity)} />
-      <input type="hidden" name="service_type" value="Catering" />
+      <input type="hidden" name="service_type" value="Private dining" />
       <input type="hidden" name="message" value={compiledMessage} />
 
       <div className="mb-8 flex items-center gap-3">
@@ -95,7 +95,7 @@ export function CateringEnquiryFlow() {
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Step 1 of 3</p>
           <h2 className="mt-2 font-display text-3xl text-primary">Your details</h2>
           <p className="mt-3 text-sm leading-7 text-surface-muted">
-            Fill in your contact details, catering date, and how many people we are feeding.
+            Fill in your contact details, private dining date, and how many people we are feeding.
           </p>
           <div className="mt-6 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -144,7 +144,7 @@ export function CateringEnquiryFlow() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-secondary">
-                  Date of catering *
+                  Date of private dining *
                 </p>
                 <input
                   value={eventDate}

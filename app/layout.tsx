@@ -7,11 +7,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.choochoochilli.com"),
   title: {
-    default: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
+    default: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Private Dining",
     template: "%s | Choo Choo Chilli",
   },
   description:
-    "Homemade chilli jars, bento sets, and catering in Singapore. Order Choo Choo Chilli online for family meals, gatherings, and small-batch chilli.",
+    "Homemade chilli jars, bento sets, and private dining in Singapore. Order Choo Choo Chilli online for family meals, gatherings, and small-batch chilli.",
   applicationName: "Choo Choo Chilli",
   alternates: {
     canonical: "/",
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://www.choochoochilli.com",
     siteName: "Choo Choo Chilli",
-    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
+    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Private Dining",
     description:
-      "Homemade chilli jars, bento sets, and catering in Singapore for family meals, gatherings, and celebrations.",
+      "Homemade chilli jars, bento sets, and private dining in Singapore for family meals, gatherings, and celebrations.",
     images: [
       {
         url: "/menu/gallery/52_Nasi_Lemak_Bento.jpeg",
@@ -41,8 +41,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Catering",
-    description: "Homemade chilli jars, bento sets, and catering in Singapore.",
+    title: "Choo Choo Chilli | Homemade Chilli Jars, Bento Sets & Private Dining",
+    description: "Homemade chilli jars, bento sets, and private dining in Singapore.",
     images: ["/menu/gallery/52_Nasi_Lemak_Bento.jpeg"],
   },
   robots: {
@@ -59,7 +59,7 @@ const businessJsonLd = {
   logo: "https://www.choochoochilli.com/icon.svg",
   image: "https://www.choochoochilli.com/menu/gallery/52_Nasi_Lemak_Bento.jpeg",
   description:
-    "Homemade chilli jars, bento sets, and catering in Singapore for family meals, gatherings, and celebrations.",
+    "Homemade chilli jars, bento sets, and private dining in Singapore for family meals, gatherings, and celebrations.",
   servesCuisine: ["Singaporean", "Home-cooked food", "Chilli jars", "Bento sets"],
   areaServed: "Singapore",
   contactPoint: {
