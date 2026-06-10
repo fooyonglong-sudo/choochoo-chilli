@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { AdminDeleteForm } from "@/components/admin-delete-form";
 import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
 
 const orderStatuses = ["new", "prepared", "completed"];
@@ -195,6 +196,7 @@ export function OrdersTable({
               <Th>Items</Th>
               <Th>Delivery</Th>
               <Th>Status</Th>
+              <Th>Delete</Th>
             </tr>
           </thead>
           <tbody>
@@ -286,6 +288,14 @@ export function OrdersTable({
                       </button>
                     </form>
                   </Td>
+                  <Td>
+                    <AdminDeleteForm
+                      action={`/api/admin/orders/${order.id}/delete`}
+                      label="Delete"
+                      redirectTo={redirectTo}
+                      confirmMessage={`Delete order ${order.orderNumber || ""} from ${order.customerName}? This cannot be undone.`}
+                    />
+                  </Td>
                 </tr>
               );
             })}
@@ -370,6 +380,7 @@ export function EnquiriesTable({
               <Th>Address</Th>
               <Th>Message</Th>
               <Th>Status</Th>
+              <Th>Delete</Th>
             </tr>
           </thead>
           <tbody>
@@ -439,6 +450,14 @@ export function EnquiriesTable({
                         Save
                       </button>
                     </form>
+                  </Td>
+                  <Td>
+                    <AdminDeleteForm
+                      action={`/api/admin/enquiries/${enquiry.id}/delete`}
+                      label="Delete"
+                      redirectTo={redirectTo}
+                      confirmMessage={`Delete enquiry ${enquiry.enquiryNumber || ""} from ${enquiry.customerName}? This cannot be undone.`}
+                    />
                   </Td>
                 </tr>
               );
