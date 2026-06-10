@@ -1196,7 +1196,7 @@ export async function listApprovedCustomerReviews(limit = 20): Promise<CustomerR
   );
 
   const approved = (rows ?? []).map(toCustomerReviewRecord);
-  return approved.length ? approved : [featuredReview];
+  return [featuredReview, ...approved.filter((review) => review.id !== featuredReview.id)];
 }
 
 export async function listAdminCustomerReviews(limit = 50): Promise<AdminCustomerReviewRecord[]> {
