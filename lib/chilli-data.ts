@@ -1228,6 +1228,16 @@ export async function updateCustomerReviewStatus(reviewId: string, status: strin
   );
 }
 
+export async function deleteCustomerReview(reviewId: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await ensureCustomerReviewsTable();
+
+  await query(`delete from customer_reviews where id = $1`, [reviewId]);
+}
+
 export async function getStorefrontSnapshot(): Promise<StorefrontSnapshot> {
   const databaseConnected = hasDatabaseUrl();
   if (!databaseConnected) {
@@ -1470,6 +1480,15 @@ export async function updateOrderStatus(orderId: string, status: string) {
   );
 }
 
+export async function deleteOrder(orderId: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(`delete from confirmation_outbox where source_kind = 'order' and source_id = $1`, [orderId]);
+  await query(`delete from orders where id = $1`, [orderId]);
+}
+
 export async function updateEnquiryStatus(enquiryId: string, status: string) {
   if (!hasDatabaseUrl()) {
     throw new Error("DATABASE_URL is not configured");
@@ -1481,6 +1500,15 @@ export async function updateEnquiryStatus(enquiryId: string, status: string) {
      where id = $1`,
     [enquiryId, status],
   );
+}
+
+export async function deleteEnquiry(enquiryId: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(`delete from confirmation_outbox where source_kind = 'enquiry' and source_id = $1`, [enquiryId]);
+  await query(`delete from catering_enquiries where id = $1`, [enquiryId]);
 }
 
 export async function listAdminProducts(limit = 20): Promise<AdminProductRecord[]> {

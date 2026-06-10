@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { AdminDeleteForm } from "@/components/admin-delete-form";
 import { OrdersTable, EnquiriesTable } from "./admin-tables";
 import {
   getSiteSettings,
@@ -389,15 +390,22 @@ export default async function AdminPage({
                     </div>
                   </div>
                   <p className="mt-4 rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3 text-sm leading-7 text-surface-muted">{review.comment}</p>
-                  <form action={`/api/admin/reviews/${review.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
-                    <input type="hidden" name="redirect_to" value="/admin?section=reviews" />
-                    <select name="status" defaultValue={review.status} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
-                      <option value="pending">Pending / hidden</option>
-                      <option value="approved">Approved / public</option>
-                      <option value="hidden">Hidden / removed</option>
-                    </select>
-                    <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
-                  </form>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <form action={`/api/admin/reviews/${review.id}/status`} method="post" className="flex flex-wrap items-center gap-3">
+                      <input type="hidden" name="redirect_to" value="/admin?section=reviews" />
+                      <select name="status" defaultValue={review.status} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+                        <option value="pending">Pending / hidden</option>
+                        <option value="approved">Approved / public</option>
+                        <option value="hidden">Hidden / removed</option>
+                      </select>
+                      <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+                    </form>
+                    <AdminDeleteForm
+                      action={`/api/admin/reviews/${review.id}/delete`}
+                      redirectTo="/admin?section=reviews"
+                      confirmMessage={`Delete customer review from ${review.customerName}? This cannot be undone.`}
+                    />
+                  </div>
                 </article>
               ))}
               {!customerReviews.length ? <EmptyState label="No customer reviews yet." /> : null}
@@ -654,17 +662,24 @@ function OrderCard({
         </ul>
       </div>
 
-      <form action={`/api/admin/orders/${order.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
-        <input type="hidden" name="redirect_to" value={redirectTo} />
-        <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
-          {orderStatuses.map((status) => (
-            <option key={status} value={status}>
-              {formatStatusLabel(status)}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
-      </form>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <form action={`/api/admin/orders/${order.id}/status`} method="post" className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="redirect_to" value={redirectTo} />
+          <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+            {orderStatuses.map((status) => (
+              <option key={status} value={status}>
+                {formatStatusLabel(status)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+        </form>
+        <AdminDeleteForm
+          action={`/api/admin/orders/${order.id}/delete`}
+          redirectTo={redirectTo}
+          confirmMessage={`Delete order from ${order.customerName}? This cannot be undone.`}
+        />
+      </div>
     </article>
   );
 }
@@ -697,17 +712,24 @@ function EnquiryCard({
         <p className="mt-2 whitespace-pre-line text-sm leading-6 text-surface-ink">{enquiry.message || "—"}</p>
       </div>
 
-      <form action={`/api/admin/enquiries/${enquiry.id}/status`} method="post" className="mt-4 flex flex-wrap items-center gap-3">
-        <input type="hidden" name="redirect_to" value={redirectTo} />
-        <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
-          {enquiryStatuses.map((status) => (
-            <option key={status} value={status}>
-              {formatStatusLabel(status)}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
-      </form>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <form action={`/api/admin/enquiries/${enquiry.id}/status`} method="post" className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="redirect_to" value={redirectTo} />
+          <select name="status" defaultValue={normalizedStatus} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
+            {enquiryStatuses.map((status) => (
+              <option key={status} value={status}>
+                {formatStatusLabel(status)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
+        </form>
+        <AdminDeleteForm
+          action={`/api/admin/enquiries/${enquiry.id}/delete`}
+          redirectTo={redirectTo}
+          confirmMessage={`Delete enquiry from ${enquiry.customerName}? This cannot be undone.`}
+        />
+      </div>
     </article>
   );
 }
