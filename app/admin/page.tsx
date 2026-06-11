@@ -397,14 +397,10 @@ export default async function AdminPage({
                         <option value="pending">Pending / hidden</option>
                         <option value="approved">Approved / public</option>
                         <option value="hidden">Hidden / removed</option>
+                        <option value="delete">Delete permanently</option>
                       </select>
                       <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
                     </form>
-                    <AdminDeleteForm
-                      action={`/api/admin/reviews/${review.id}/delete`}
-                      redirectTo="/admin?section=reviews"
-                      confirmMessage={`Delete customer review from ${review.customerName}? This cannot be undone.`}
-                    />
                   </div>
                 </article>
               ))}

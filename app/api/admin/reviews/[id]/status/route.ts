@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { updateCustomerReviewStatus } from "@/lib/chilli-data";
+import { deleteCustomerReview, updateCustomerReviewStatus } from "@/lib/chilli-data";
 import { siteRedirectUrl } from "@/lib/site-url";
 import { traceAndNotify } from "@/lib/trace";
 
-const allowedStatuses = new Set(["pending", "approved", "hidden"]);
+const allowedStatuses = new Set(["pending", "approved", "hidden", "delete"]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminAuthenticated())) {
@@ -21,6 +21,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
+    if (status === "delete") {
+      await deleteCustomerReview(id);
+      await traceAndNotify({
+        eventType: "customer_review_deleted",
+        source: "admin",
+        summary: `Customer review ${id} deleted by admin`,
+        payload: { reviewId: id },
+      });
+
+      return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
+    }
+
     await updateCustomerReviewStatus(id, status);
     await traceAndNotify({
       eventType: "customer_review_status_updated",
