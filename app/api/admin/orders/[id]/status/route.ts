@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
-import { updateOrderStatus } from "@/lib/chilli-data";
+import { deleteOrder, updateOrderStatus } from "@/lib/chilli-data";
 import { siteRedirectUrl } from "@/lib/site-url";
 
 const allowedStatuses = new Set([
   "new",
   "prepared",
   "completed",
+  "delete",
 ]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
+    if (status === "delete") {
+      await deleteOrder(id);
+      await traceAndNotify({
+        eventType: "order_deleted",
+        source: "admin",
+        summary: `Order ${id} deleted by admin`,
+        payload: { orderId: id },
+      });
+
+      return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
+    }
+
     await updateOrderStatus(id, status);
     await traceAndNotify({
       eventType: "order_status_updated",

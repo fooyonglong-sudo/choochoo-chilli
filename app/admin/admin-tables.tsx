@@ -2,9 +2,9 @@
 
 import { useState, useMemo } from "react";
 import { AdminDeleteForm } from "@/components/admin-delete-form";
+import { OrderStatusForm } from "./order-status-form";
 import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
 
-const orderStatuses = ["new", "prepared", "completed"];
 const enquiryStatuses = ["new", "prepared", "completed"];
 
 function normalizeOrderStatus(value: string) {
@@ -196,7 +196,6 @@ export function OrdersTable({
               <Th>Items</Th>
               <Th>Delivery</Th>
               <Th>Status</Th>
-              <Th>Delete</Th>
             </tr>
           </thead>
           <tbody>
@@ -263,37 +262,12 @@ export function OrdersTable({
                     ) : null}
                   </Td>
                   <Td>
-                    <form
-                      action={`/api/admin/orders/${order.id}/status`}
-                      method="post"
-                      className="flex items-center gap-2"
-                    >
-                      <input type="hidden" name="redirect_to" value={redirectTo} />
-                      <select
-                        name="status"
-                        defaultValue={normalizedStatus}
-                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
-                      >
-                        {orderStatuses.map((s) => (
-                          <option key={s} value={s}>
-                            {formatStatusLabel(s)}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="submit"
-                        className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        Save
-                      </button>
-                    </form>
-                  </Td>
-                  <Td>
-                    <AdminDeleteForm
-                      action={`/api/admin/orders/${order.id}/delete`}
-                      label="Delete"
+                    <OrderStatusForm
+                      orderId={order.id}
+                      currentStatus={normalizedStatus}
+                      customerName={order.customerName}
+                      orderNumber={order.orderNumber || ""}
                       redirectTo={redirectTo}
-                      confirmMessage={`Delete order ${order.orderNumber || ""} from ${order.customerName}? This cannot be undone.`}
                     />
                   </Td>
                 </tr>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { SocialLinks } from "@/components/social-links";
 
 const nav = [
   { href: "/", label: "Home" },
@@ -21,8 +22,10 @@ export function SiteShell({
     <div className="min-h-screen bg-surface text-surface-ink">
       <header className="sticky top-0 z-40 border-b border-[rgba(144,111,107,0.12)] bg-[rgba(255,248,246,0.94)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <BrandMark />
-          <div className="h-12 w-12" aria-hidden="true" />
+          <div className="flex items-center gap-3 sm:gap-4">
+            <BrandMark />
+            <SocialLinks />
+          </div>
         </div>
         <nav className="mx-auto flex max-w-7xl gap-3 overflow-x-auto px-4 pb-4 sm:px-6 lg:px-8">
           {nav.map((item) => (
