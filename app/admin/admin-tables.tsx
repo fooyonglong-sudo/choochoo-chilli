@@ -5,7 +5,7 @@ import { AdminDeleteForm } from "@/components/admin-delete-form";
 import { OrderStatusForm } from "./order-status-form";
 import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
 
-const enquiryStatuses = ["new", "prepared", "completed"];
+const enquiryStatuses = ["new", "prepared", "completed", "delete"];
 
 function normalizeOrderStatus(value: string) {
   if (value === "fulfilled" || value === "completed") return "completed";
@@ -23,6 +23,7 @@ function formatStatusLabel(value: string) {
   if (value === "new") return "New";
   if (value === "prepared") return "Prepared";
   if (value === "completed") return "Completed / Delivered";
+  if (value === "delete") return "Delete permanently";
   return value.replaceAll("_", " ");
 }
 
@@ -117,6 +118,65 @@ function Td({ children, className = "" }: { children: React.ReactNode; className
   );
 }
 
+function EnquiryStatusForm({
+  enquiry,
+  normalizedStatus,
+  redirectTo,
+}: {
+  enquiry: AdminEnquiryRecord;
+  normalizedStatus: string;
+  redirectTo: string;
+}) {
+  const [selectedStatus, setSelectedStatus] = useState(normalizedStatus);
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const isDelete = selectedStatus === "delete";
+
+  return (
+    <form
+      action={`/api/admin/enquiries/${enquiry.id}/status`}
+      method="post"
+      className="grid min-w-[220px] gap-2"
+    >
+      <input type="hidden" name="redirect_to" value={redirectTo} />
+      <div className="flex items-center gap-2">
+        <select
+          name="status"
+          value={selectedStatus}
+          onChange={(event) => {
+            setSelectedStatus(event.target.value);
+            setDeleteConfirmed(false);
+          }}
+          className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+        >
+          {enquiryStatuses.map((s) => (
+            <option key={s} value={s}>
+              {formatStatusLabel(s)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={isDelete && !deleteConfirmed}
+          className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Save
+        </button>
+      </div>
+      {isDelete ? (
+        <label className="flex items-start gap-2 rounded-[1rem] bg-[#f8e8e3] px-3 py-2 text-[11px] font-semibold leading-4 text-primary">
+          <input
+            type="checkbox"
+            checked={deleteConfirmed}
+            onChange={(event) => setDeleteConfirmed(event.target.checked)}
+            className="mt-0.5"
+          />
+          <span>Confirm permanent deletion. This only happens after Save.</span>
+        </label>
+      ) : null}
+    </form>
+  );
+}
+
 function WhatsAppIcon({ className = "" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
@@ -196,6 +256,7 @@ export function OrdersTable({
               <Th>Items</Th>
               <Th>Delivery</Th>
               <Th>Status</Th>
+              <Th>Delete</Th>
             </tr>
           </thead>
           <tbody>
@@ -354,7 +415,6 @@ export function EnquiriesTable({
               <Th>Address</Th>
               <Th>Message</Th>
               <Th>Status</Th>
-              <Th>Delete</Th>
             </tr>
           </thead>
           <tbody>
@@ -400,37 +460,10 @@ export function EnquiriesTable({
                     </details>
                   </Td>
                   <Td>
-                    <form
-                      action={`/api/admin/enquiries/${enquiry.id}/status`}
-                      method="post"
-                      className="flex items-center gap-2"
-                    >
-                      <input type="hidden" name="redirect_to" value={redirectTo} />
-                      <select
-                        name="status"
-                        defaultValue={normalizedStatus}
-                        className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
-                      >
-                        {enquiryStatuses.map((s) => (
-                          <option key={s} value={s}>
-                            {formatStatusLabel(s)}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="submit"
-                        className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        Save
-                      </button>
-                    </form>
-                  </Td>
-                  <Td>
-                    <AdminDeleteForm
-                      action={`/api/admin/enquiries/${enquiry.id}/delete`}
-                      label="Delete"
+                    <EnquiryStatusForm
+                      enquiry={enquiry}
+                      normalizedStatus={normalizedStatus}
                       redirectTo={redirectTo}
-                      confirmMessage={`Delete enquiry ${enquiry.enquiryNumber || ""} from ${enquiry.customerName}? This cannot be undone.`}
                     />
                   </Td>
                 </tr>

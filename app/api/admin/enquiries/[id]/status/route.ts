@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { traceAndNotify } from "@/lib/trace";
-import { updateEnquiryStatus } from "@/lib/chilli-data";
+import { deleteEnquiry, updateEnquiryStatus } from "@/lib/chilli-data";
 import { siteRedirectUrl } from "@/lib/site-url";
 
-const allowedStatuses = new Set(["new", "prepared", "completed"]);
+const allowedStatuses = new Set(["new", "prepared", "completed", "delete"]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminAuthenticated())) {
@@ -21,6 +21,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
+    if (status === "delete") {
+      await deleteEnquiry(id);
+      await traceAndNotify({
+        eventType: "enquiry_deleted",
+        source: "admin",
+        summary: `Enquiry ${id} deleted by admin`,
+        payload: { enquiryId: id },
+      });
+
+      return NextResponse.redirect(siteRedirectUrl(redirectTo), 303);
+    }
+
     await updateEnquiryStatus(id, status);
     await traceAndNotify({
       eventType: "enquiry_status_updated",
