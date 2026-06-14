@@ -108,8 +108,7 @@ export default async function ReviewsPage({
         </div>
 
         <div className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Approved comments</p>
-          <h2 className="mt-2 font-display text-4xl text-primary">More customer notes.</h2>
+          <h2 className="font-display text-4xl text-primary">More customer notes.</h2>
           <div className="mt-6 grid gap-4">
             {publicReviews.length ? (
               publicReviews.map((review) => (
