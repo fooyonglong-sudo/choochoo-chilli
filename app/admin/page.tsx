@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { AdminDeleteForm } from "@/components/admin-delete-form";
 import { OrdersTable, EnquiriesTable } from "./admin-tables";
+import { ReviewStatusForm } from "./review-status-form";
 import {
   getSiteSettings,
   getStorefrontSnapshot,
@@ -390,17 +391,12 @@ export default async function AdminPage({
                     </div>
                   </div>
                   <p className="mt-4 rounded-[1.25rem] bg-[#fcf4f1] px-4 py-3 text-sm leading-7 text-surface-muted">{review.comment}</p>
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <form action={`/api/admin/reviews/${review.id}/status`} method="post" className="flex flex-wrap items-center gap-3">
-                      <input type="hidden" name="redirect_to" value="/admin?section=reviews" />
-                      <select name="status" defaultValue={review.status} className="rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-4 py-3 text-sm outline-none">
-                        <option value="pending">Pending / hidden</option>
-                        <option value="approved">Approved / public</option>
-                        <option value="hidden">Hidden / removed</option>
-                        <option value="delete">Delete permanently</option>
-                      </select>
-                      <button type="submit" className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Save</button>
-                    </form>
+                  <div className="mt-4">
+                    <ReviewStatusForm
+                      reviewId={review.id}
+                      currentStatus={review.status}
+                      customerName={review.customerName}
+                    />
                   </div>
                 </article>
               ))}
