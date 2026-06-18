@@ -1,5 +1,7 @@
 # ChooChoo Chilli
 
+**🌶️ Live: [choochoochilli.com](https://choochoochilli.com)** — a production e-commerce storefront I built, deployed, and operate end-to-end (Next.js 15 → AWS Amplify, real orders and customers).
+
 ChooChoo Chilli is a family-run Singapore storefront for chilli jars, bento sets, catering enquiries, and simple order capture. This repo is the production-facing Next.js app behind `choochoochilli.com`.
 
 ## What this project shows
