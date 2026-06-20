@@ -4,8 +4,10 @@ import { useState, useMemo } from "react";
 import { AdminDeleteForm } from "@/components/admin-delete-form";
 import { OrderStatusForm } from "./order-status-form";
 import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
+import { menuSections } from "@/lib/menu";
 
 const enquiryStatuses = ["new", "prepared", "completed", "delete"];
+const preparedMenuItems = menuSections.flatMap((section) => section.items);
 
 function normalizeOrderStatus(value: string) {
   if (value === "fulfilled" || value === "completed") return "completed";
@@ -173,6 +175,44 @@ function EnquiryStatusForm({
           <span>Confirm permanent deletion. This only happens after Save.</span>
         </label>
       ) : null}
+    </form>
+  );
+}
+
+function PreparedMenuForm({
+  enquiry,
+  redirectTo,
+}: {
+  enquiry: AdminEnquiryRecord;
+  redirectTo: string;
+}) {
+  const formId = `prepared-menu-${enquiry.id}`;
+
+  return (
+    <form
+      id={formId}
+      action={`/api/admin/enquiries/${enquiry.id}/prepared-menu`}
+      method="post"
+      className="grid min-w-[260px] gap-2"
+    >
+      <input type="hidden" name="redirect_to" value={redirectTo} />
+      <select
+        name="prepared_menu_items"
+        multiple
+        defaultValue={enquiry.preparedMenuItems}
+        size={6}
+        className="w-full rounded-[1rem] border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+      >
+        {preparedMenuItems.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
+      </select>
+      <p className="text-[10px] leading-4 text-surface-muted">Hold Cmd/Ctrl to select multiple dishes.</p>
+      <button type="submit" className="w-fit rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white">
+        Save menu
+      </button>
     </form>
   );
 }
@@ -414,6 +454,8 @@ export function EnquiriesTable({
               <Th>Delivery Date</Th>
               <Th>Address</Th>
               <Th>Message</Th>
+              <Th>Prepared menu</Th>
+              <Th>Others</Th>
               <Th>Status</Th>
             </tr>
           </thead>
@@ -458,6 +500,23 @@ export function EnquiriesTable({
                       </summary>
                       <p className="mt-2 whitespace-pre-line leading-5">{enquiry.message || "—"}</p>
                     </details>
+                  </Td>
+                  <Td>
+                    <PreparedMenuForm enquiry={enquiry} redirectTo={redirectTo} />
+                  </Td>
+                  <Td className="min-w-[220px] text-xs">
+                    {enquiry.serviceType.toLowerCase().includes("private") ? (
+                      <input
+                        type="text"
+                        name="prepared_other"
+                        form={`prepared-menu-${enquiry.id}`}
+                        defaultValue={enquiry.preparedOther}
+                        placeholder="Others — dish prepared"
+                        className="w-full rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+                      />
+                    ) : (
+                      <span className="text-surface-muted">—</span>
+                    )}
                   </Td>
                   <Td>
                     <EnquiryStatusForm

@@ -84,6 +84,8 @@ type AdminEnquiryRow = {
   guest_count: number;
   service_type: string;
   message: string;
+  prepared_menu_items: string[] | string | null;
+  prepared_other: string | null;
   status: string;
   created_at: string;
   updated_at: string;
@@ -266,6 +268,8 @@ export type AdminEnquiryRecord = {
   guestCount: number;
   serviceType: string;
   message: string;
+  preparedMenuItems: string[];
+  preparedOther: string;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -508,6 +512,12 @@ function toOrderRecord(row: AdminOrderRow): AdminOrderRecord {
 }
 
 function toEnquiryRecord(row: AdminEnquiryRow): AdminEnquiryRecord {
+  const preparedMenuItems = Array.isArray(row.prepared_menu_items)
+    ? row.prepared_menu_items.map(String)
+    : typeof row.prepared_menu_items === "string"
+      ? safeJsonArray(row.prepared_menu_items).map(String)
+      : [];
+
   return {
     id: row.id,
     enquiryNumber: row.enquiry_number ?? "",
@@ -517,10 +527,21 @@ function toEnquiryRecord(row: AdminEnquiryRow): AdminEnquiryRecord {
     guestCount: row.guest_count,
     serviceType: row.service_type,
     message: row.message,
+    preparedMenuItems,
+    preparedOther: row.prepared_other ?? "",
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function safeJsonArray(value: string): unknown[] {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function toSubscriberRecord(row: AdminSubscriberRow): AdminSubscriberRecord {
@@ -1427,7 +1448,7 @@ export async function listAdminOrders(limit = 20): Promise<AdminOrderRecord[]> {
 
 export async function listAdminEnquiries(limit = 20): Promise<AdminEnquiryRecord[]> {
   const rows = await query<AdminEnquiryRow>(
-    `select id, coalesce(enquiry_number, '') as enquiry_number, customer_name, customer_email, event_date, guest_count, service_type, message, status, created_at, updated_at
+    `select id, coalesce(enquiry_number, '') as enquiry_number, customer_name, customer_email, event_date, guest_count, service_type, message, prepared_menu_items, prepared_other, status, created_at, updated_at
      from catering_enquiries
      where created_at >= $2
      order by created_at desc
@@ -1499,6 +1520,21 @@ export async function updateEnquiryStatus(enquiryId: string, status: string) {
      set status = $2, updated_at = now()
      where id = $1`,
     [enquiryId, status],
+  );
+}
+
+export async function updateEnquiryPreparedMenu(enquiryId: string, preparedMenuItems: string[], preparedOther: string) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  await query(
+    `update catering_enquiries
+     set prepared_menu_items = $2::jsonb,
+         prepared_other = $3,
+         updated_at = now()
+     where id = $1`,
+    [enquiryId, JSON.stringify(preparedMenuItems), preparedOther],
   );
 }
 

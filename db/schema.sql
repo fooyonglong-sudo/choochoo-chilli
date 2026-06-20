@@ -84,6 +84,8 @@ create table if not exists catering_enquiries (
   guest_count integer not null check (guest_count > 0),
   service_type text not null,
   message text not null default '',
+  prepared_menu_items jsonb not null default '[]'::jsonb,
+  prepared_other text not null default '',
   status text not null default 'new',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
