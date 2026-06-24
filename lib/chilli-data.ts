@@ -126,6 +126,11 @@ type ConfirmationOutboxRow = {
   updated_at: string;
 };
 
+export type OrderItemInput = {
+  productSlug: string;
+  quantity: number;
+};
+
 export type OrderIntentInput = {
   customerName: string;
   customerEmail: string;
@@ -136,10 +141,7 @@ export type OrderIntentInput = {
   initialStatus?: string;
   productSlug?: string;
   quantity?: number;
-  items?: Array<{
-    productSlug: string;
-    quantity: number;
-  }>;
+  items?: OrderItemInput[];
 };
 
 export type CateringEnquiryInput = {
@@ -826,6 +828,17 @@ function generateRefCode(prefix: string): string {
   return `${prefix}-${rand}`;
 }
 
+function normalizeOrderItems(items: OrderItemInput[]) {
+  const itemMap = new Map<string, number>();
+  for (const item of items) {
+    const productSlug = item.productSlug.trim();
+    const quantity = Number(item.quantity ?? 0);
+    if (!productSlug || !Number.isFinite(quantity) || quantity < 1) continue;
+    itemMap.set(productSlug, (itemMap.get(productSlug) ?? 0) + Math.floor(quantity));
+  }
+  return Array.from(itemMap.entries()).map(([productSlug, quantity]) => ({ productSlug, quantity }));
+}
+
 export async function createOrderIntent(input: OrderIntentInput) {
   if (!hasDatabaseUrl()) {
     throw new Error("DATABASE_URL is not configured");
@@ -838,14 +851,7 @@ export async function createOrderIntent(input: OrderIntentInput) {
     : input.productSlug
       ? [{ productSlug: input.productSlug, quantity: input.quantity ?? 1 }]
       : [];
-  const itemMap = new Map<string, number>();
-  for (const item of rawItems) {
-    const productSlug = item.productSlug.trim();
-    const quantity = Number(item.quantity ?? 0);
-    if (!productSlug || !Number.isFinite(quantity) || quantity < 1) continue;
-    itemMap.set(productSlug, (itemMap.get(productSlug) ?? 0) + quantity);
-  }
-  const items = Array.from(itemMap.entries()).map(([productSlug, quantity]) => ({ productSlug, quantity }));
+  const items = normalizeOrderItems(rawItems);
 
   if (!items.length) {
     throw new Error("At least one line item is required");
@@ -1511,6 +1517,124 @@ export async function updateOrderStatus(orderId: string, status: string) {
      where id = $1`,
     [orderId, status, paymentStatus],
   );
+}
+
+export async function updateOrderItems(orderId: string, nextItems: OrderItemInput[]) {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const items = normalizeOrderItems(nextItems);
+  if (!items.length) {
+    throw new Error("At least one line item is required");
+  }
+
+  const pool = getPool();
+  if (!pool) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+
+    const orderRows = await client.query<{ id: string }>(
+      `select id from orders where id = $1 for update`,
+      [orderId],
+    );
+    if (!orderRows.rows.length) {
+      throw new Error("Order not found");
+    }
+
+    const existingRows = await client.query<{ product_slug: string; quantity: number }>(
+      `select product_slug, quantity
+       from order_items
+       where order_id = $1
+       for update`,
+      [orderId],
+    );
+
+    const productSlugs = Array.from(
+      new Set([
+        ...existingRows.rows.map((item) => item.product_slug),
+        ...items.map((item) => item.productSlug),
+      ]),
+    );
+
+    const productRows = await client.query<{
+      slug: string;
+      name: string;
+      price: string | number;
+      stock_quantity: number;
+      active: boolean;
+    }>(
+      `select slug, name, price, stock_quantity, active
+       from products
+       where slug = any($1::text[])
+       for update`,
+      [productSlugs],
+    );
+    const productsBySlug = new Map(productRows.rows.map((product) => [product.slug, product]));
+
+    for (const item of existingRows.rows) {
+      await client.query(
+        `update products
+         set stock_quantity = stock_quantity + $2,
+             updated_at = now()
+         where slug = $1`,
+        [item.product_slug, item.quantity],
+      );
+      const product = productsBySlug.get(item.product_slug);
+      if (product) {
+        product.stock_quantity = Number(product.stock_quantity ?? 0) + Number(item.quantity ?? 0);
+      }
+    }
+
+    for (const item of items) {
+      const product = productsBySlug.get(item.productSlug);
+      if (!product || !product.active) {
+        throw new Error(`Product ${item.productSlug} is unavailable`);
+      }
+      const stockQuantity = Number(product.stock_quantity ?? 0);
+      if (stockQuantity < item.quantity) {
+        throw new Error(`Only ${stockQuantity} ${product.name} left in stock`);
+      }
+    }
+
+    await client.query(`delete from order_items where order_id = $1`, [orderId]);
+
+    await client.query(
+      `insert into order_items (order_id, product_slug, quantity, unit_price)
+       select $1, items."productSlug", items.quantity, products.price
+       from jsonb_to_recordset($2::jsonb) as items("productSlug" text, quantity integer)
+       join products on products.slug = items."productSlug"`,
+      [orderId, JSON.stringify(items)],
+    );
+
+    for (const item of items) {
+      await client.query(
+        `update products
+         set stock_quantity = stock_quantity - $2,
+             updated_at = now()
+         where slug = $1`,
+        [item.productSlug, item.quantity],
+      );
+    }
+
+    await client.query(
+      `update orders
+       set updated_at = now()
+       where id = $1`,
+      [orderId],
+    );
+
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function deleteOrder(orderId: string) {

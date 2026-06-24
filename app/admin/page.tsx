@@ -414,7 +414,7 @@ export default async function AdminPage({
           </RecordPanel>
 
           <RecordPanel title="Chilli Jar Orders" description="Filter by status or payment mode. Key details are shown in bold." count={orders.length}>
-            <OrdersTable orders={orders} redirectTo="/admin?section=orders" />
+            <OrdersTable orders={orders} products={products} redirectTo="/admin?section=orders" />
           </RecordPanel>
         </div>
       ) : null}
@@ -655,7 +655,7 @@ export default async function AdminPage({
           <div className="mt-6 grid gap-6">
             {completedType !== "enquiries" ? (
               <RecordPanel title="Completed jar orders" description="Finished orders and delivery history." count={completedOrders.length}>
-                <OrdersTable orders={completedOrders} redirectTo={`/admin?section=completed&completed_type=${completedType}`} />
+                <OrdersTable orders={completedOrders} products={products} redirectTo={`/admin?section=completed&completed_type=${completedType}`} />
               </RecordPanel>
             ) : null}
             {completedType !== "orders" ? (

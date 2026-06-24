@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { AdminDeleteForm } from "@/components/admin-delete-form";
 import { OrderStatusForm } from "./order-status-form";
-import type { AdminOrderRecord, AdminEnquiryRecord } from "@/lib/chilli-data";
+import type { AdminOrderRecord, AdminEnquiryRecord, AdminProductRecord } from "@/lib/chilli-data";
 import { menuSections } from "@/lib/menu";
 
 const enquiryStatuses = ["new", "prepared", "completed", "delete"];
@@ -217,6 +217,65 @@ function PreparedMenuForm({
   );
 }
 
+function OrderItemsForm({
+  order,
+  products,
+  redirectTo,
+}: {
+  order: AdminOrderRecord;
+  products: AdminProductRecord[];
+  redirectTo: string;
+}) {
+  const orderedQuantities = new Map(order.items.map((item) => [item.productSlug, item.quantity]));
+  const productsBySlug = new Map(products.map((product) => [product.slug, product]));
+  const missingProducts = order.items.filter((item) => !productsBySlug.has(item.productSlug));
+
+  return (
+    <form action={`/api/admin/orders/${order.id}/items`} method="post" className="grid min-w-[280px] gap-2">
+      <input type="hidden" name="redirect_to" value={redirectTo} />
+      <div className="grid max-h-72 gap-2 overflow-y-auto rounded-[1rem] border border-[rgba(144,111,107,0.14)] bg-white p-3">
+        {products.map((product) => {
+          const currentQuantity = orderedQuantities.get(product.slug) ?? 0;
+          const availableToAdd = product.stockQuantity + currentQuantity;
+          return (
+            <label key={product.slug} className="grid gap-1 rounded-[0.9rem] bg-[#fbf4f1] px-3 py-2">
+              <span className="text-xs font-semibold text-primary">{product.name}</span>
+              <span className="text-[10px] text-surface-muted">
+                {formatMoney(product.price)} · {availableToAdd} available incl. current order
+              </span>
+              <input
+                name={`quantity__${product.slug}`}
+                type="number"
+                min={0}
+                max={availableToAdd}
+                defaultValue={currentQuantity}
+                className="w-24 rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+              />
+            </label>
+          );
+        })}
+        {missingProducts.map((item) => (
+          <label key={item.productSlug} className="grid gap-1 rounded-[0.9rem] bg-[#f8e8e3] px-3 py-2">
+            <span className="text-xs font-semibold text-primary">{item.productName ?? item.productSlug}</span>
+            <span className="text-[10px] text-surface-muted">Legacy item still attached to this order</span>
+            <input
+              name={`quantity__${item.productSlug}`}
+              type="number"
+              min={0}
+              defaultValue={item.quantity}
+              className="w-24 rounded-full border border-[rgba(144,111,107,0.25)] bg-white px-3 py-2 text-xs outline-none"
+            />
+          </label>
+        ))}
+      </div>
+      <p className="text-[10px] leading-4 text-surface-muted">Set quantity to 0 to remove an item. Stock is adjusted when you save.</p>
+      <button type="submit" className="w-fit rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white">
+        Save items
+      </button>
+    </form>
+  );
+}
+
 function WhatsAppIcon({ className = "" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
@@ -230,9 +289,11 @@ function WhatsAppIcon({ className = "" }: { className?: string }) {
 
 export function OrdersTable({
   orders,
+  products,
   redirectTo,
 }: {
   orders: AdminOrderRecord[];
+  products: AdminProductRecord[];
   redirectTo: string;
 }) {
   const [statusFilter, setStatusFilter] = useState("all");
@@ -294,6 +355,7 @@ export function OrdersTable({
               <Th>Payment</Th>
               <Th>Amount</Th>
               <Th>Items</Th>
+              <Th>Amend items</Th>
               <Th>Delivery</Th>
               <Th>Status</Th>
               <Th>Delete</Th>
@@ -353,6 +415,9 @@ export function OrdersTable({
                         {item.productName ?? item.productSlug} ×{item.quantity}
                       </div>
                     ))}
+                  </Td>
+                  <Td>
+                    <OrderItemsForm order={order} products={products} redirectTo={redirectTo} />
                   </Td>
                   <Td className="text-xs">
                     <strong className="font-semibold">
