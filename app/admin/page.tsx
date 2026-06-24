@@ -123,6 +123,42 @@ function buildCompletedOrderStats(orders: Awaited<ReturnType<typeof listAdminOrd
   };
 }
 
+function buildEnquiryMonthlyTrend(enquiries: Awaited<ReturnType<typeof listAdminEnquiries>>) {
+  type Month = { label: string; count: number };
+  const monthKeys: string[] = [];
+  const labels = new Map<string, string>();
+
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date();
+    date.setMonth(date.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${date.getMonth()}`;
+    const label = new Intl.DateTimeFormat("en-SG", { month: "short" }).format(date);
+    monthKeys.push(key);
+    labels.set(key, label);
+  }
+
+  const makeMonthMap = () =>
+    new Map<string, Month>(monthKeys.map((key) => [key, { label: labels.get(key) ?? key, count: 0 }]));
+  const bentoMap = makeMonthMap();
+  const cateringMap = makeMonthMap();
+
+  for (const enquiry of enquiries) {
+    const createdAt = new Date(enquiry.createdAt);
+    const key = `${createdAt.getFullYear()}-${createdAt.getMonth()}`;
+    const isBento = enquiry.serviceType.toLowerCase().includes("bento");
+    const target = isBento ? bentoMap : cateringMap;
+    const month = target.get(key);
+    if (month) {
+      month.count += 1;
+    }
+  }
+
+  const bentoTrend = monthKeys.map((k) => bentoMap.get(k)!);
+  const cateringTrend = monthKeys.map((k) => cateringMap.get(k)!);
+
+  return { bentoTrend, cateringTrend };
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -186,6 +222,7 @@ export default async function AdminPage({
   const completedOrders = orders.filter((order) => normalizeOrderStatus(order.status) === "completed");
   const completedEnquiries = enquiries.filter((enquiry) => normalizeEnquiryStatus(enquiry.status) === "completed");
   const completedStats = buildCompletedOrderStats(completedOrders);
+  const enquiryTrend = buildEnquiryMonthlyTrend(enquiries);
   const serviceMix = Object.entries(
     enquiries.reduce<Record<string, number>>((acc, enquiry) => {
       const key = enquiry.serviceType;
@@ -263,29 +300,42 @@ export default async function AdminPage({
             </section>
 
             <section className="rounded-[2rem] bg-white p-6 shadow-sm sm:p-8">
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Monthly trend</p>
-                  <h2 className="mt-2 font-display text-3xl text-primary">Orders and sales trend</h2>
-                </div>
-              </div>
-              <div className="mt-6 grid grid-cols-6 gap-3">
-                {completedStats.monthlyTrend.map((month) => {
-                  const maxSales = Math.max(...completedStats.monthlyTrend.map((entry) => entry.sales), 1);
-                  const height = `${Math.max((month.sales / maxSales) * 180, month.sales > 0 ? 24 : 8)}px`;
-                  return (
-                    <div key={month.label} className="flex flex-col items-center gap-3">
-                      <div className="flex h-52 w-full items-end justify-center rounded-[1.5rem] bg-[#fcf4f1] px-3 py-4">
-                        <div className="w-full rounded-[1rem] bg-primary/85" style={{ height }} />
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm font-semibold text-primary">{month.label}</p>
-                        <p className="text-xs text-surface-muted">{formatMoney(month.sales)}</p>
-                        <p className="text-xs text-surface-muted">{month.orders} orders</p>
-                      </div>
-                    </div>
-                  );
-                })}
+              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-secondary">Monthly trend</p>
+              <h2 className="mt-2 font-display text-3xl text-primary">Orders and enquiry trend</h2>
+              <div className="mt-6 grid gap-5 xl:grid-cols-3">
+                <MonthlyTrendChart
+                  title="Chilli jar orders"
+                  description="Completed jar order sales by month."
+                  entries={completedStats.monthlyTrend.map((month) => ({
+                    label: month.label,
+                    value: month.sales,
+                    valueLabel: formatMoney(month.sales),
+                    detail: `${month.orders} orders`,
+                  }))}
+                  barColor="#8f1d14"
+                />
+                <MonthlyTrendChart
+                  title="Bento sets"
+                  description="Bento enquiry volume by month."
+                  entries={enquiryTrend.bentoTrend.map((month) => ({
+                    label: month.label,
+                    value: month.count,
+                    valueLabel: `${month.count}`,
+                    detail: `${month.count} enquiries`,
+                  }))}
+                  barColor="#d47a38"
+                />
+                <MonthlyTrendChart
+                  title="Catering / private dining"
+                  description="Catering enquiry volume by month."
+                  entries={enquiryTrend.cateringTrend.map((month) => ({
+                    label: month.label,
+                    value: month.count,
+                    valueLabel: `${month.count}`,
+                    detail: `${month.count} enquiries`,
+                  }))}
+                  barColor="#2f6b3d"
+                />
               </div>
             </section>
           </div>
@@ -755,6 +805,46 @@ function DashboardStat({ title, value, detail }: { title: string; value: string;
         {value}
       </p>
       <p className="mt-2 text-sm leading-5 text-surface-muted">{detail}</p>
+    </div>
+  );
+}
+
+function MonthlyTrendChart({
+  title,
+  description,
+  entries,
+  barColor,
+}: {
+  title: string;
+  description: string;
+  entries: { label: string; value: number; valueLabel: string; detail: string }[];
+  barColor: string;
+}) {
+  const maxValue = Math.max(...entries.map((entry) => entry.value), 1);
+
+  return (
+    <div className="rounded-[1.75rem] border border-[rgba(144,111,107,0.14)] p-4">
+      <div>
+        <h3 className="text-lg font-black tracking-tight text-primary">{title}</h3>
+        <p className="mt-1 text-sm leading-6 text-surface-muted">{description}</p>
+      </div>
+      <div className="mt-5 grid grid-cols-6 gap-2">
+        {entries.map((entry) => {
+          const height = `${Math.max((entry.value / maxValue) * 150, entry.value > 0 ? 22 : 8)}px`;
+          return (
+            <div key={entry.label} className="flex flex-col items-center gap-3">
+              <div className="flex h-44 w-full items-end justify-center rounded-[1.25rem] bg-[#fcf4f1] px-2 py-3">
+                <div className="w-full rounded-[0.85rem]" style={{ height, backgroundColor: barColor }} />
+              </div>
+              <div className="text-center">
+                <p className="text-xs font-semibold text-primary">{entry.label}</p>
+                <p className="text-[11px] text-surface-muted">{entry.valueLabel}</p>
+                <p className="text-[11px] text-surface-muted">{entry.detail}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
