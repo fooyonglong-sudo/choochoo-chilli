@@ -146,9 +146,13 @@ export function CartCheckoutFlow({
   const submitDisabled = !basketValid || !detailsValid;
 
   function updateQuantity(slug: string, quantity: number) {
+    const product = products.find((entry) => entry.slug === slug);
+    const maxQuantity = Math.max(Number(product?.stockQuantity ?? 0), 0);
+    const nextQuantity = Math.min(quantity, maxQuantity);
+
     setItems((current) =>
       current
-        .map((item) => (item.slug === slug ? { ...item, quantity } : item))
+        .map((item) => (item.slug === slug ? { ...item, quantity: nextQuantity } : item))
         .filter((item) => item.quantity > 0),
     );
   }
@@ -160,7 +164,11 @@ export function CartCheckoutFlow({
     setItems((current) => {
       const existing = current.find((item) => item.slug === slug);
       if (existing) {
-        return current.map((item) => (item.slug === slug ? { ...item, quantity: item.quantity + 1 } : item));
+        return current.map((item) =>
+          item.slug === slug
+            ? { ...item, quantity: Math.min(item.quantity + 1, product.stockQuantity) }
+            : item,
+        );
       }
       return [...current, { slug, quantity: 1 }];
     });
@@ -306,6 +314,7 @@ export function CartCheckoutFlow({
             {products.map((product) => {
               const selected = items.find((item) => item.slug === product.slug);
               const soldOut = !product.available;
+              const atStockLimit = Boolean(selected && selected.quantity >= product.stockQuantity);
               return (
                 <article key={product.slug} className="grid gap-4 rounded-[1.5rem] border border-[rgba(144,111,107,0.14)] p-4 sm:grid-cols-[8rem_1fr_auto] sm:items-center">
                   <div className="overflow-hidden rounded-[1.25rem] bg-[#fff8f4]">
@@ -320,6 +329,9 @@ export function CartCheckoutFlow({
                     <h3 className="mt-1 text-2xl font-black tracking-tight text-primary">{product.name}</h3>
                     <p className="mt-1 text-sm leading-6 text-surface-muted">{product.description}</p>
                     <p className="mt-2 text-lg font-black text-primary">{formatMoney(product.price)}</p>
+                    <p className="mt-1 text-xs font-semibold text-surface-muted">
+                      {soldOut ? "Sold out" : `${product.stockQuantity} available`}
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                     {selected ? (
@@ -329,10 +341,13 @@ export function CartCheckoutFlow({
                             -
                           </button>
                           <span className="min-w-8 text-center text-base font-semibold text-primary">{selected.quantity}</span>
-                          <button type="button" onClick={() => updateQuantity(product.slug, selected.quantity + 1)} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary">
+                          <button type="button" onClick={() => updateQuantity(product.slug, selected.quantity + 1)} disabled={atStockLimit} className="min-h-10 rounded-full bg-white px-4 text-base font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-40">
                             +
                           </button>
                         </div>
+                        {atStockLimit ? (
+                          <p className="text-xs font-semibold text-secondary">Max stock selected</p>
+                        ) : null}
                         <button type="button" onClick={() => removeProduct(product.slug)} className="text-sm font-semibold text-surface-muted">
                           Remove
                         </button>

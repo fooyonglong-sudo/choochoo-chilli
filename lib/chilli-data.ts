@@ -833,11 +833,19 @@ export async function createOrderIntent(input: OrderIntentInput) {
 
   const orderNumber = generateRefCode("ORD");
 
-  const items = input.items?.length
+  const rawItems = input.items?.length
     ? input.items
     : input.productSlug
       ? [{ productSlug: input.productSlug, quantity: input.quantity ?? 1 }]
       : [];
+  const itemMap = new Map<string, number>();
+  for (const item of rawItems) {
+    const productSlug = item.productSlug.trim();
+    const quantity = Number(item.quantity ?? 0);
+    if (!productSlug || !Number.isFinite(quantity) || quantity < 1) continue;
+    itemMap.set(productSlug, (itemMap.get(productSlug) ?? 0) + quantity);
+  }
+  const items = Array.from(itemMap.entries()).map(([productSlug, quantity]) => ({ productSlug, quantity }));
 
   if (!items.length) {
     throw new Error("At least one line item is required");
@@ -868,8 +876,12 @@ export async function createOrderIntent(input: OrderIntentInput) {
     const inventory = new Map(inventoryRows.rows?.map((row) => [row.slug, row]) ?? []);
     for (const item of items) {
       const product = inventory.get(item.productSlug);
-      if (!product || !product.active || Number(product.stock_quantity ?? 0) < item.quantity) {
-        throw new Error(`Product ${item.productSlug} is unavailable or out of stock`);
+      if (!product || !product.active) {
+        throw new Error(`Product ${item.productSlug} is unavailable`);
+      }
+      const stockQuantity = Number(product.stock_quantity ?? 0);
+      if (stockQuantity < item.quantity) {
+        throw new Error(`Only ${stockQuantity} ${product.name} left in stock`);
       }
     }
 
