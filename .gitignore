@@ -2,3 +2,10 @@ node_modules
 .env.local
 .env*.local
 .next
+tsconfig.tsbuildinfo
+.claude/
+*.pem
+*.key
+*.p8
+*.p12
+*.crt
